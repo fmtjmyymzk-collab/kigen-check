@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>消費期限チェック</title>
+<meta name="theme-color" content="#16181D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="期限チェック">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Barlow+Condensed:wght@600;700&display=swap" media="print" onload="this.media='all'">
+<style>
+/* Price-tag look: big condensed date stamps, red / amber / grey by urgency, thumb-sized buttons. */
+:root{
+  --bg:#F2F3F5;--card:#fff;--ink:#16181D;--sub:#4A505B;--mute:#5B6170;--line:#E2E4E8;--line2:#EEF0F3;
+  --red:#C8321E;--red-dark:#7A1C10;--amber-bg:#FFE7B3;--amber-ink:#6B4200;--amber-head:#8A5300;
+  --gray-stamp:#E9ECF1;--gray-ink:#2F3541;--green:#22603A;--green-bg:#EEF5EF;--bar-amber:#F0A92E;
+  --num:'Barlow Condensed',sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg)}
+body{font-family:'Zen Kaku Gothic New',-apple-system,'Hiragino Sans',sans-serif;color:var(--ink);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+button,input,select{font-family:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2D6BD9;outline-offset:2px}
+.hidden{display:none!important}
+#app{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:170px}
+#app.no-nav{padding-bottom:24px}
+.top{background:var(--card);border-bottom:1px solid var(--line);padding:calc(16px + env(safe-area-inset-top,0px)) 20px 16px;display:flex;flex-direction:column;gap:12px}
+.top-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dateline{margin:0;font-size:15px;font-weight:500;color:var(--sub)}
+.chip-btn{min-height:40px;border:1px solid #D5D8DE;background:#fff;border-radius:999px;padding:4px 14px;font-size:14px;font-weight:700}
+h1{margin:0;font-size:30px;line-height:1.1;font-weight:900}
+h2{margin:0 4px;font-size:18px;font-weight:900}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{border-radius:12px;padding:10px 14px;display:flex;align-items:baseline;gap:6px;font-size:14px;font-weight:700}
+.tile b{font-family:var(--num);font-size:40px;line-height:1}
+.t-red{background:var(--red);color:#fff}.t-amber{background:var(--amber-bg);color:var(--amber-ink)}
+.sec{padding:20px 16px 0;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.lot{display:flex}
+.stamp{width:84px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:12px 0;text-align:center}
+.stamp b{font-family:var(--num);font-size:28px;letter-spacing:-.5px;font-weight:700;line-height:1}
+.stamp span{font-size:12px;font-weight:700}
+.s-red{background:var(--red);color:#fff}.s-over{background:var(--red-dark);color:#fff}
+.s-amber{background:var(--amber-bg);color:var(--amber-ink)}.s-gray{background:var(--gray-stamp);color:var(--gray-ink)}
+.s-done{background:var(--line2);color:var(--mute)}
+.lot-body{flex:1;padding:12px 12px 12px 14px;display:flex;flex-direction:column;gap:8px}
+.lot-name{font-size:17px;font-weight:700;line-height:1.35;background:none;border:0;padding:0;text-align:left;color:var(--ink)}
+.meta{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.b{min-height:44px;border-radius:10px;font-size:15px;font-weight:700;border:1px solid #D5D8DE;background:#fff}
+.b-red-o{border-color:var(--red);color:var(--red)}
+.b-red{border:0;background:var(--red);color:#fff}
+.b-ink{border:0;background:var(--ink);color:#fff}
+.done-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;background:var(--green-bg);border-radius:10px;padding:6px 10px}
+.done-row span{font-size:14px;font-weight:700;color:var(--green)}
+.link-btn{white-space:nowrap;min-height:40px;border:0;background:none;color:var(--sub);font-size:13px;text-decoration:underline;padding:0 4px}
+.rows .row{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:60px;border-top:1px solid var(--line2);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.rows .row:first-child{border-top:0}
+.mini{width:60px;flex-shrink:0;text-align:center;border-radius:8px;padding:4px 0;font-family:var(--num);font-size:22px;font-weight:700;line-height:1.1}
+.row-main{flex:1}
+.row-main b{display:block;font-size:16px}
+.row-main span{display:block;font-size:13px;color:var(--mute)}
+.row-right{font-size:14px;font-weight:700;white-space:nowrap}
+.dashed{min-height:48px;border:1px dashed #C3C7CF;background:transparent;border-radius:12px;font-size:15px;font-weight:700;color:var(--sub);width:100%}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:22px 16px;text-align:center;color:var(--mute);font-size:15px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+.nav-in{max-width:448px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.big{min-height:56px;border-radius:14px;background:var(--ink);color:#fff;border:0;display:flex;align-items:center;justify-content:center;gap:10px;font-size:18px;font-weight:900;width:100%}
+.big:disabled{opacity:.5}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.tabs button{border:0;background:none;padding:8px 0;font-size:13px;font-weight:700;color:var(--mute);border-bottom:3px solid transparent;min-height:40px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.bar{background:#fff;border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:10}
+.bar h1{font-size:22px;flex:1}
+.icon-btn{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:999px}
+.field{display:flex;flex-direction:column;gap:8px}
+.label{margin:0;font-size:15px;font-weight:700}
+.input{width:100%;min-height:48px;border:1px solid #D5D8DE;border-radius:12px;background:#fff;padding:10px 12px;font-size:17px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #D5D8DE;background:#fff;font-size:15px;font-weight:500}
+.pill.on{border-color:var(--ink);background:var(--ink);color:#fff;font-weight:700}
+.pill.add{border-style:dashed;border-color:#A9AEB8;background:transparent;color:var(--sub)}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg{min-height:44px;border-radius:10px;border:1px solid #D5D8DE;background:#fff;font-size:15px}
+.seg.on{border-color:var(--ink);background:var(--ink);color:#fff;font-weight:700}
+.note{margin:0;font-size:13px;color:var(--mute)}
+.scan{margin:16px 16px 0;width:calc(100% - 32px);min-height:150px;border-radius:16px;background:#1F2329;color:#D5D8DE;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:15px;font-weight:700}
+.scan .frame{width:220px;height:76px;border:3px solid #fff;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.found{margin:12px 16px 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:center}
+.thumb{width:64px;height:64px;border-radius:10px;background:var(--line2);flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.ok{margin:0;font-size:12px;font-weight:700;color:var(--green)}
+.datebox{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.datebox input{border:0;background:transparent;font-family:var(--num);font-size:30px;font-weight:700;padding:0;min-height:44px;width:100%}
+.datebox span{font-size:15px;font-weight:700;color:var(--sub);white-space:nowrap}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper button{width:52px;height:52px;border-radius:12px;border:1px solid #D5D8DE;background:#fff;font-size:26px;font-weight:700}
+.stepper input{width:80px;text-align:center;font-family:var(--num);font-size:34px;font-weight:700;border:0;background:transparent}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick button{min-height:56px;text-align:left;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;flex-direction:column;justify-content:center}
+.quick b{font-size:15px;line-height:1.3}
+.quick span{font-size:12px;color:var(--mute)}
+.suggest{display:flex;flex-direction:column;gap:6px}
+.suggest button{min-height:44px;text-align:left;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:15px}
+.photo-row{display:flex;gap:10px;align-items:center}
+.photo-row .thumb{width:88px;height:88px}
+.foot{padding:20px 16px 0;display:flex;flex-direction:column;gap:8px}
+.err{margin:0;color:var(--red);font-size:14px;font-weight:700}
+.phead{background:#fff;padding:4px 20px 20px;display:flex;gap:14px;align-items:center;border-bottom:1px solid var(--line)}
+.phead .thumb{width:88px;height:88px;border-radius:14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:14px 8px}
+.stats b{display:block;font-family:var(--num);font-size:28px;font-weight:700;line-height:1.1}
+.stats span{font-size:12px;color:var(--sub)}
+.logs{padding:4px 14px}
+.log{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line2)}
+.log:first-child{border-top:0}
+.log .d{width:46px;flex-shrink:0;font-family:var(--num);font-size:18px;font-weight:600;color:var(--sub)}
+.log b{font-weight:700;font-size:15px}
+.log small{display:block;font-size:13px;color:var(--mute)}
+.search{position:relative}
+.rtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rtile{border-radius:12px;padding:10px 12px}
+.rtile p{margin:0}
+.rtile .k{font-size:13px;font-weight:700}
+.rtile .v{font-family:var(--num);font-size:36px;font-weight:700;line-height:1.05}
+.rtile .v small{font-size:16px}
+.rtile .c{font-size:12px}
+.advice{background:var(--ink);color:#fff;border-radius:14px;padding:14px 16px}
+.advice p{margin:0}
+.track{height:10px;border-radius:999px;background:var(--line2);display:flex;overflow:hidden}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(22,24,29,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:480px;background:#fff;border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;max-height:90vh;overflow-y:auto}
+.sheet h2{margin:0;font-size:20px}
+.scanner{position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column}
+.scanner video{flex:1;width:100%;object-fit:cover;min-height:0}
+.scan-guide{position:absolute;left:8%;right:8%;top:38%;height:18%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 2000px rgba(0,0,0,.35);pointer-events:none}
+.scan-guide::after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:#FF5A3C}
+.scan-bar{padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));background:#16181D;color:#fff;display:flex;flex-direction:column;gap:10px}
+.scan-bar p{margin:0;text-align:center;font-size:15px;font-weight:700}
+.scan-bar .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.scan-bar button{min-height:48px;border-radius:12px;border:1px solid #4A505B;background:#24272E;color:#fff;font-size:15px;font-weight:700}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(180px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;font-size:15px;font-weight:700;max-width:90vw;text-align:center}
+.toast.bad{background:var(--red)}
+.status{margin:0;text-align:center;font-size:12px;color:var(--mute);padding:8px 0 0}
+.status.bad{color:var(--red);font-weight:700}
+@media (prefers-reduced-motion:no-preference){.card{transition:opacity .2s}}
+</style>
+</head>
+<body>
+<div id="app"><div id="view"><p class="status" style="padding:40px 0">読み込み中…</p></div></div>
+<nav class="nav" id="nav">
+  <div class="nav-in">
+    <button type="button" class="big" id="nav-register" data-act="register">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+      バーコードで登録
+    </button>
+    <div class="tabs">
+      <button type="button" data-act="tab" data-v="home" id="tab-home">今日</button>
+      <button type="button" data-act="tab" data-v="list" id="tab-list">商品一覧</button>
+      <button type="button" data-act="tab" data-v="report" id="tab-report">まとめ</button>
+    </div>
+  </div>
+</nav>
+<div class="overlay hidden" id="overlay"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast hidden" id="toast" role="status"></div>
+<div class="scanner hidden" id="scanner" role="dialog" aria-modal="true" aria-label="バーコードを読み取る">
+  <video id="scan-video" playsinline muted autoplay></video>
+  <div class="scan-guide" aria-hidden="true"></div>
+  <div class="scan-bar">
+    <p id="scan-live-msg">バーコードを枠に合わせてください</p>
+    <div class="row2">
+      <button type="button" data-act="scan-photo">写真で撮る</button>
+      <button type="button" data-act="scan-close">閉じる</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="file-barcode" accept="image/*" capture="environment" class="hidden" aria-label="バーコードを撮る">
+<input type="file" id="file-photo" accept="image/*" class="hidden" aria-label="商品の写真">
+
+<script>
+(function () {
+"use strict";
+
+// ---------- helpers ----------
+var $ = function (id) { return document.getElementById(id); };
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function pad2(n) { return String(n).padStart(2, "0"); }
+function ymdOf(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function todayYmd() { return ymdOf(new Date()); }
+function utc(ymd) { var p = String(ymd).split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+function daysBetween(a, b) { return Math.round((utc(b) - utc(a)) / 86400000); }
+function addDays(ymd, n) { var d = new Date(utc(ymd) + n * 86400000); return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()); }
+function wd(ymd) { return "日月火水木金土"[new Date(utc(ymd)).getUTCDay()]; }
+function mdStamp(ymd) { var p = ymd.split("-"); return (+p[1]) + "/" + p[2]; }
+function mdJa(ymd) { var p = ymd.split("-"); return (+p[1]) + "月" + (+p[2]) + "日（" + wd(ymd) + "）"; }
+function monthKey(ymd) { return String(ymd).slice(0, 7); }
+
+var ICON_BAG = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#8A909C" stroke-width="1.7" aria-hidden="true"><path d="M4 8h16l-1.5 12h-13z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg>';
+var ICON_BACK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+var PHOTO_PREFIX = "data:image/jpeg;base64,";
+
+// ---------- state ----------
+var data = { products: [], lots: [], logs: [], staff: [], categories: ["お菓子", "カップ麺", "飲み物", "その他"] };
+var photos = {};   // productId -> {at, src}
+var view = { name: "home" };
+var showSafe = false;
+var reportOffset = 0;
+var loaded = false;
+var store = {
+  get: function (k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+var me = store.get("expiry-staff");
+var passcode = store.get("expiry-passcode");
+
+// ---------- server ----------
+var API_URL = "https://script.google.com/macros/s/AKfycbzKEIDw3fPy7CDxkhlx-QjGzgZUGBFV3cYTpq-QaZj9WyLRKpiB7TnJ2G0dQC6RH-Wfvw/exec";
+function server(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
+  return fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },   // simple request: no CORS preflight
+    body: JSON.stringify({ fn: fn, args: args }),
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    clearTimeout(timer);
+    if (j && j.ok) return j.result;
+    var m = String(j && j.error || "");
+    throw { code: m.indexOf("PASSCODE") >= 0 ? "passcode" : "server", message: m };
+  }, function (e) {
+    clearTimeout(timer);
+    throw { code: "network", message: String(e && e.message || e) };
+  });
+}
+var photoDb = (function () {
+  var p = null;
+  function open() {
+    if (p) return p;
+    p = new Promise(function (res, rej) {
+      try {
+        var r = indexedDB.open("expiry-photos", 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore("p"); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error); };
+      } catch (e) { rej(e); }
+    });
+    return p;
+  }
+  return {
+    all: function () {
+      return open().then(function (db) {
+        return new Promise(function (res) {
+          var out = {}, tx = db.transaction("p", "readonly"), st = tx.objectStore("p"), c = st.openCursor();
+          c.onsuccess = function () { var cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } else res(out); };
+          c.onerror = function () { res(out); };
+        });
+      }).catch(function () { return {}; });
+    },
+    put: function (id, v) {
+      return open().then(function (db) { var tx = db.transaction("p", "readwrite"); tx.objectStore("p").put(v, id); }).catch(function () {});
+    }
+  };
+})();
+function saveCache(d) {
+  try {
+    localStorage.setItem("expiry-cache", JSON.stringify({ products: d.products, lots: d.lots, logs: d.logs.slice(-300), staff: d.staff, categories: d.categories }));
+  } catch (e) {}
+}
+function readCache() {
+  try { var c = JSON.parse(localStorage.getItem("expiry-cache") || "null"); return c && c.products ? c : null; } catch (e) { return null; }
+}
+function productById(id) { for (var i = 0; i < data.products.length; i++) if (data.products[i].id === id) return data.products[i]; return null; }
+function lotById(id) { for (var i = 0; i < data.lots.length; i++) if (data.lots[i].id === id) return data.lots[i]; return null; }
+function photoOf(p) { var c = p && photos[p.id]; return c && c.src ? c.src : ""; }
+
+var refreshing = false;
+function refresh() {
+  if (refreshing) return Promise.resolve();
+  refreshing = true;
+  var have = {};
+  Object.keys(photos).forEach(function (k) { have[k] = photos[k].at; });
+  return server("getAll", passcode, have).then(function (d) {
+    refreshing = false;
+    d.products.forEach(function (p) { if (p.photo !== null) photoDb.put(p.id, { at: p.updatedAt, src: String(p.photo || "") }); });
+    applyData(d);
+    saveCache(data);
+  }, function (e) {
+    refreshing = false;
+    if (e.code === "passcode") { openPasscode(!!passcode); return; }
+    setStatus(loaded ? "最新の情報を取得できません。表示は前回の内容です。" : "読み込めませんでした。通信状態を確認してください。", true);
+    if (!loaded) rerender();
+  });
+}
+function applyData(d) {
+    d.products.forEach(function (p) {
+      if (p.photo !== null) photos[p.id] = { at: p.updatedAt, src: String(p.photo || "").indexOf(PHOTO_PREFIX) === 0 ? p.photo : "" };
+      delete p.photo;
+      p.daysBefore = parseInt(p.daysBefore, 10) || 0;
+    });
+    d.lots.forEach(function (l) { l.qty = parseInt(l.qty, 10) || 1; });
+    data = d;
+    loaded = true;
+    setStatus("");
+    if (!me) openStaffPicker(true);
+    rerender();
+}
+var statusMsg = "", statusBad = false;
+function setStatus(m, bad) { statusMsg = m; statusBad = !!bad; var el = $("status"); if (el) { el.textContent = m; el.className = "status" + (bad ? " bad" : ""); } }
+
+function toast(msg, bad) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.className = "toast" + (bad ? " bad" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function () { t.className = "toast hidden"; }, 2600);
+}
+function fail(e) {
+  if (e && e.code === "passcode") { openPasscode(true); return; }
+  toast("保存できませんでした。もう一度お試しください。", true);
+  refresh();
+}
+function needStaff() {
+  if (me) return false;
+  openStaffPicker(true);
+  return true;
+}
+
+// ---------- derived ----------
+function enrich(l) {
+  var p = productById(l.productId);
+  var days = daysBetween(todayYmd(), l.expiryDate);
+  var kind = days < 0 ? "over" : days === 0 ? "due" : days <= (p ? p.daysBefore : 0) ? "soon" : "safe";
+  return { lot: l, p: p, days: days, kind: kind };
+}
+function openLots() {
+  return data.lots.filter(function (l) { return l.status === "未対応" && productById(l.productId); }).map(enrich)
+    .sort(function (a, b) { return a.lot.expiryDate < b.lot.expiryDate ? -1 : a.lot.expiryDate > b.lot.expiryDate ? 1 : 0; });
+}
+function stampClass(x) {
+  if (x.lot.status !== "未対応") return "s-done";
+  return { over: "s-over", due: "s-red", soon: "s-amber", safe: "s-gray" }[x.kind];
+}
+function whenText(x) {
+  if (x.days < 0) return (-x.days) + "日過ぎ";
+  if (x.days === 0) return "今日まで";
+  return "あと" + x.days + "日";
+}
+function stampHtml(x) {
+  return '<div class="stamp ' + stampClass(x) + '"><b>' + esc(mdStamp(x.lot.expiryDate)) + '</b><span>' + esc(whenText(x)) + '</span></div>';
+}
+function otherLotsText(x) {
+  var others = data.lots.filter(function (l) { return l.productId === x.lot.productId && l.id !== x.lot.id && l.status === "未対応"; });
+  if (!others.length) return "";
+  var o = others.sort(function (a, b) { return a.expiryDate < b.expiryDate ? -1 : 1; })[0];
+  return " ・ " + mdStamp(o.expiryDate) + "分も" + o.qty + "個あり" + (others.length > 1 ? "ほか" : "");
+}
+function metaOf(p, qty) {
+  return [p.location, qty != null ? qty + "個" : ""].filter(Boolean).join(" ・ ");
+}
+function actionButtons(lotId) {
+  return '<div class="acts">' +
+    '<button type="button" class="b b-red-o" data-act="status" data-id="' + esc(lotId) + '" data-v="値引き">値引き</button>' +
+    '<button type="button" class="b b-red" data-act="status" data-id="' + esc(lotId) + '" data-v="廃棄">廃棄</button>' +
+    '<button type="button" class="b" data-act="status" data-id="' + esc(lotId) + '" data-v="売り切れ">売り切れ</button></div>';
+}
+function doneRow(l) {
+  var label = { "値引き": "値引きしました", "廃棄": "廃棄しました", "売り切れ": "売り切れ" }[l.status] || l.status;
+  return '<div class="done-row"><span>✓ ' + esc(label) + "・" + esc(l.doneBy) + " " + esc(String(l.doneAt).slice(11, 16)) + '</span>' +
+    '<button type="button" class="link-btn" data-act="status" data-id="' + esc(l.id) + '" data-v="未対応">取り消す</button></div>';
+}
+function lotCard(x, withName) {
+  var body = "";
+  if (withName) {
+    body += '<div><button type="button" class="lot-name" data-act="product" data-id="' + esc(x.p.id) + '">' + esc(x.p.name) + '</button>' +
+      '<p class="meta">' + esc(metaOf(x.p, x.lot.qty) + otherLotsText(x)) + '</p></div>';
+  } else {
+    body += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p style="margin:0;font-size:17px;font-weight:700">' + esc(x.lot.qty) + '個</p>' +
+      '<button type="button" class="link-btn" data-act="lot-edit" data-id="' + esc(x.lot.id) + '">修正</button></div>';
+  }
+  if (x.lot.status !== "未対応") body += doneRow(x.lot);
+  else if (x.kind === "safe") body += '<p class="note">' + esc(mdJa(addDays(x.lot.expiryDate, -x.p.daysBefore))) + 'からチェック</p>';
+  else body += actionButtons(x.lot.id);
+  return '<article class="card lot">' + stampHtml(x) + '<div class="lot-body">' + body + '</div></article>';
+}
+function rowHtml(x) {
+  var cls = x.kind === "soon" ? "s-amber" : x.kind === "safe" ? "s-gray" : "s-red";
+  var color = x.kind === "soon" ? "var(--amber-ink)" : "var(--gray-ink)";
+  return '<button type="button" class="row" data-act="product" data-id="' + esc(x.p.id) + '">' +
+    '<span class="mini ' + cls + '">' + esc(mdStamp(x.lot.expiryDate)) + '</span>' +
+    '<span class="row-main"><b>' + esc(x.p.name) + '</b><span>' + esc(metaOf(x.p, x.lot.qty)) + '</span></span>' +
+    '<span class="row-right" style="color:' + color + '">' + esc(whenText(x)) + '</span></button>';
+}
+
+// ---------- views ----------
+function rerender() {
+  var nav = $("nav"), app = $("app");
+  var navOn = view.name === "home" || view.name === "list" || view.name === "report";
+  nav.classList.toggle("hidden", !navOn);
+  $("nav-register").classList.toggle("hidden", view.name !== "home");
+  app.classList.toggle("no-nav", !navOn);
+  app.style.paddingBottom = view.name === "home" ? "" : navOn ? "90px" : "";
+  ["home", "list", "report"].forEach(function (v) { $("tab-" + v).classList.toggle("on", view.name === v); });
+  var html = "";
+  if (!loaded) html = '<p class="status' + (statusBad ? " bad" : "") + '" id="status" style="padding:40px 16px">' + esc(statusMsg || "読み込み中…") + '</p>';
+  else if (view.name === "home") html = homeView();
+  else if (view.name === "list") html = listView();
+  else if (view.name === "report") html = reportView();
+  else if (view.name === "product") html = productView();
+  else if (view.name === "register") { renderRegister(); return; }
+  $("view").innerHTML = html;
+  if (view.name === "list") bindList();
+}
+
+function topHeader(title) {
+  var t = todayYmd();
+  return '<header class="top"><div class="top-row"><p class="dateline">' + esc(mdJa(t).replace("（", "（")) + '</p>' +
+    '<button type="button" class="chip-btn" data-act="staff">担当：' + esc(me || "未選択") + ' ▾</button></div>' +
+    '<h1>' + esc(title) + '</h1>';
+}
+
+function homeView() {
+  var t = todayYmd();
+  var all = openLots();
+  var due = all.filter(function (x) { return x.kind === "over" || x.kind === "due"; });
+  var soon = all.filter(function (x) { return x.kind === "soon"; });
+  var safe = all.filter(function (x) { return x.kind === "safe"; });
+  var doneToday = data.lots.filter(function (l) { return l.status !== "未対応" && String(l.doneAt).slice(0, 10) === t && productById(l.productId); }).map(enrich);
+  var h = topHeader("今日やること") +
+    '<div class="tiles"><div class="tile t-red"><b>' + due.length + '</b>件 今日下げる</div>' +
+    '<div class="tile t-amber"><b>' + soon.length + '</b>件 もうすぐ期限</div></div></header>';
+  h += '<p class="status' + (statusBad ? " bad" : "") + '" id="status">' + esc(statusMsg) + '</p>';
+  h += '<section class="sec"><h2 style="color:var(--red)">今日下げる</h2>';
+  if (!due.length && !doneToday.length) h += '<div class="empty">今日下げる商品はありません</div>';
+  due.forEach(function (x) { h += lotCard(x, true); });
+  doneToday.forEach(function (x) { h += lotCard(x, true); });
+  h += '</section>';
+  h += '<section class="sec" style="padding-top:24px"><h2 style="color:var(--amber-head)">もうすぐ期限</h2>';
+  if (soon.length) h += '<div class="card rows">' + soon.map(rowHtml).join("") + '</div>';
+  else h += '<div class="empty">チェック期間に入った商品はありません</div>';
+  if (safe.length) {
+    h += '<button type="button" class="dashed" data-act="toggle-safe" aria-expanded="' + showSafe + '">余裕あり ' + safe.length + '件を' + (showSafe ? "閉じる ▴" : "表示 ▾") + '</button>';
+    if (showSafe) h += '<div class="card rows">' + safe.map(rowHtml).join("") + '</div>';
+  }
+  h += '</section>';
+  if (!data.products.length) h += '<section class="sec"><div class="empty">まだ商品がありません。下の「バーコードで登録」から始めましょう。</div></section>';
+  return h;
+}
+
+function listView() {
+  var h = topHeader("商品一覧") + '<input type="search" class="input" id="list-q" placeholder="商品名・置き場所で探す" aria-label="商品を探す" value="' + esc(view.q || "") + '">' +
+    '<div class="pills" id="list-cats">' + ["すべて"].concat(data.categories).map(function (c) {
+      return '<button type="button" class="pill' + ((view.cat || "すべて") === c ? " on" : "") + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+    }).join("") + '</div></header>';
+  h += '<section class="sec"><div id="list-rows"></div></section>';
+  return h;
+}
+function listRowsHtml() {
+  var q = (view.q || "").trim().toLowerCase(), cat = view.cat || "すべて";
+  var items = data.products.filter(function (p) {
+    return (cat === "すべて" || p.category === cat) && (!q || (p.name + " " + p.location + " " + p.jan).toLowerCase().indexOf(q) >= 0);
+  }).map(function (p) {
+    var lots = data.lots.filter(function (l) { return l.productId === p.id && l.status === "未対応"; })
+      .sort(function (a, b) { return a.expiryDate < b.expiryDate ? -1 : 1; });
+    return { p: p, lots: lots, next: lots[0] ? enrich(lots[0]) : null };
+  }).sort(function (a, b) {
+    if (!a.next) return 1; if (!b.next) return -1;
+    return a.next.lot.expiryDate < b.next.lot.expiryDate ? -1 : 1;
+  });
+  if (!items.length) return '<div class="empty">' + (data.products.length ? "見つかりませんでした" : "まだ商品がありません") + '</div>';
+  return '<div class="card rows">' + items.map(function (it) {
+    var total = it.lots.reduce(function (s, l) { return s + l.qty; }, 0);
+    var mini = it.next ? '<span class="mini ' + stampClass(it.next) + '">' + esc(mdStamp(it.next.lot.expiryDate)) + '</span>' : '<span class="mini s-done" style="font-size:14px">在庫なし</span>';
+    var src = photoOf(it.p);
+    return '<button type="button" class="row" data-act="product" data-id="' + esc(it.p.id) + '">' + mini +
+      '<span class="row-main"><b>' + esc(it.p.name) + '</b><span>' + esc([it.p.category, it.p.location, total ? "計" + total + "個" : ""].filter(Boolean).join(" ・ ")) + '</span></span>' +
+      (src ? '<span class="thumb" style="width:44px;height:44px"><img alt="" src="' + esc(src) + '"></span>' : "") + '</button>';
+  }).join("") + '</div>';
+}
+function bindList() {
+  var paint = function () { $("list-rows").innerHTML = listRowsHtml(); };
+  paint();
+  $("list-q").addEventListener("input", function (e) { view.q = e.target.value; paint(); });
+  $("list-cats").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-cat]"); if (!b) return;
+    view.cat = b.getAttribute("data-cat");
+    Array.prototype.forEach.call($("list-cats").children, function (c) { c.classList.toggle("on", c === b); });
+    paint();
+  });
+}
+
+function productView() {
+  var p = productById(view.id);
+  if (!p) return '<div class="bar"><button type="button" class="icon-btn" data-act="back" aria-label="戻る">' + ICON_BACK + '</button><h1>商品</h1></div><section class="sec"><div class="empty">この商品は削除されました</div></section>';
+  var src = photoOf(p);
+  var h = '<div class="bar"><button type="button" class="icon-btn" data-act="back" aria-label="戻る">' + ICON_BACK + '</button><span style="flex:1"></span>' +
+    '<button type="button" class="chip-btn" data-act="edit-product" data-id="' + esc(p.id) + '">編集</button></div>';
+  h += '<div class="phead"><div class="thumb">' + (src ? '<img alt="' + esc(p.name) + 'の写真" src="' + esc(src) + '">' : ICON_BAG) + '</div><div>' +
+    '<h1 style="font-size:22px;line-height:1.3">' + esc(p.name) + '</h1>' +
+    '<p class="meta" style="font-size:14px;color:var(--sub)">' + esc([p.category, p.location].filter(Boolean).join(" ・ ")) + '</p>' +
+    '<p class="meta">いつも期限の' + p.daysBefore + '日前からチェック</p></div></div>';
+  var lots = data.lots.filter(function (l) { return l.productId === p.id; }).map(enrich);
+  var open = lots.filter(function (x) { return x.lot.status === "未対応"; }).sort(function (a, b) { return a.lot.expiryDate < b.lot.expiryDate ? -1 : 1; });
+  var recentDone = lots.filter(function (x) { return x.lot.status !== "未対応" && daysBetween(String(x.lot.doneAt).slice(0, 10), todayYmd()) <= 7; })
+    .sort(function (a, b) { return a.lot.doneAt < b.lot.doneAt ? 1 : -1; });
+  var total = open.reduce(function (s, x) { return s + x.lot.qty; }, 0);
+  h += '<section class="sec"><div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 4px"><h2 style="margin:0">期限ごとの在庫</h2>' +
+    '<span style="font-size:14px;font-weight:700;color:var(--sub)">合計 ' + total + '個</span></div>';
+  if (!open.length && !recentDone.length) h += '<div class="empty">在庫はありません</div>';
+  open.concat(recentDone).forEach(function (x) { h += lotCard(x, false); });
+  h += '<button type="button" class="dashed" data-act="register" data-id="' + esc(p.id) + '">＋ 別の期限の分を追加</button></section>';
+
+  var logs = data.logs.filter(function (g) { return g.productId === p.id; }).slice(-10).reverse();
+  h += '<section class="sec" style="padding-top:28px"><h2>これまでの記録</h2>';
+  if (logs.length) {
+    h += '<div class="card logs">' + logs.map(function (g) {
+      return '<div class="log"><span class="d">' + esc(mdStamp(String(g.at).slice(0, 10))) + '</span><span><b>' + esc(g.text) + '</b><small>' + esc(g.staff) + " " + esc(String(g.at).slice(11, 16)) + '</small></span></div>';
+    }).join("") + '</div>';
+  } else h += '<div class="empty">記録はまだありません</div>';
+  h += '</section>';
+
+  var mk = monthKey(todayYmd()), sum = { "売り切れ": 0, "値引き": 0, "廃棄": 0 };
+  lots.forEach(function (x) { if (x.lot.status !== "未対応" && monthKey(x.lot.doneAt) === mk) sum[x.lot.status] += x.lot.qty; });
+  h += '<section class="sec" style="padding-top:28px"><h2>今月</h2><div class="card stats">' +
+    '<div><b>' + sum["売り切れ"] + '</b><span>売り切れ</span></div>' +
+    '<div><b>' + sum["値引き"] + '</b><span>値引き</span></div>' +
+    '<div><b style="color:var(--red)">' + sum["廃棄"] + '</b><span>廃棄</span></div></div>' +
+    '<button type="button" class="link-btn" style="align-self:center;color:var(--red)" data-act="delete-product" data-id="' + esc(p.id) + '">この商品を削除する</button></section>';
+  return h;
+}
+
+function reportView() {
+  var now = new Date();
+  var base = new Date(now.getFullYear(), now.getMonth() + reportOffset, 1);
+  var mk = base.getFullYear() + "-" + pad2(base.getMonth() + 1);
+  var prevD = new Date(base.getFullYear(), base.getMonth() - 1, 1);
+  var pk = prevD.getFullYear() + "-" + pad2(prevD.getMonth() + 1);
+  function sums(key) {
+    var s = { "値引き": 0, "廃棄": 0, "売り切れ": 0 };
+    data.lots.forEach(function (l) { if (l.status !== "未対応" && monthKey(l.doneAt) === key) s[l.status] += l.qty; });
+    return s;
+  }
+  var cur = sums(mk), prev = sums(pk);
+  function diff(a, b) { var d = a - b; return d === 0 ? "先月と同じ" : "先月より " + Math.abs(d) + "個" + (d > 0 ? "多い" : "少ない"); }
+  var h = '<header class="top"><div class="top-row">' +
+    '<button type="button" class="icon-btn" style="border:1px solid #D5D8DE" data-act="month" data-v="-1" aria-label="前の月">‹</button>' +
+    '<h1 style="font-size:24px">' + (base.getMonth() + 1) + '月のまとめ</h1>' +
+    '<button type="button" class="icon-btn" style="border:1px solid #D5D8DE" data-act="month" data-v="1" aria-label="次の月"' + (reportOffset >= 0 ? " disabled" : "") + '>›</button></div>' +
+    '<div class="rtiles">' +
+    '<div class="rtile t-red"><p class="k">廃棄</p><p class="v">' + cur["廃棄"] + '<small>個</small></p><p class="c">' + diff(cur["廃棄"], prev["廃棄"]) + '</p></div>' +
+    '<div class="rtile t-amber"><p class="k">値引き</p><p class="v">' + cur["値引き"] + '<small>個</small></p><p class="c">' + diff(cur["値引き"], prev["値引き"]) + '</p></div>' +
+    '<div class="rtile" style="background:var(--gray-stamp);color:var(--gray-ink)"><p class="k">売り切れ</p><p class="v">' + cur["売り切れ"] + '<small>個</small></p><p class="c">期限内に完売</p></div>' +
+    '</div></header>';
+
+  // advice: products disposed in 2+ of the last 3 months (ending at this month)
+  var months = [0, 1, 2].map(function (i) { var d = new Date(base.getFullYear(), base.getMonth() - i, 1); return d.getFullYear() + "-" + pad2(d.getMonth() + 1); });
+  var per = {};
+  data.lots.forEach(function (l) {
+    if (l.status !== "廃棄") return;
+    var m = monthKey(l.doneAt);
+    if (months.indexOf(m) < 0) return;
+    per[l.productId] = per[l.productId] || {};
+    per[l.productId][m] = (per[l.productId][m] || 0) + l.qty;
+  });
+  var advice = "";
+  var repeat = Object.keys(per).filter(function (id) { return Object.keys(per[id]).length >= 2 && productById(id); })
+    .sort(function (a, b) { return Object.keys(per[b]).length - Object.keys(per[a]).length; });
+  if (repeat.length) {
+    var rp = productById(repeat[0]), n = Object.keys(per[repeat[0]]).length;
+    advice = rp.name + "が直近3か月のうち" + n + "か月で廃棄になっています。仕入れを少し減らすと、廃棄が減りそうです。";
+  } else {
+    var top = Object.keys(per).filter(function (id) { return per[id][mk] && productById(id); }).sort(function (a, b) { return per[b][mk] - per[a][mk]; })[0];
+    advice = top ? "今月いちばん廃棄が多かったのは" + productById(top).name + "（" + per[top][mk] + "個）です。" : "この月は廃棄がありませんでした。";
+  }
+  h += '<section class="sec"><div class="advice"><p style="font-size:13px;font-weight:700;color:#FFB4A6">' + (repeat.length ? "発注を見直す候補" : "ひとこと") + '</p>' +
+    '<p style="font-size:17px;font-weight:700;line-height:1.45;margin-top:6px">' + esc(advice) + '</p></div></section>';
+
+  var rank = {};
+  data.lots.forEach(function (l) {
+    if ((l.status === "廃棄" || l.status === "値引き") && monthKey(l.doneAt) === mk && productById(l.productId)) {
+      rank[l.productId] = rank[l.productId] || { d: 0, v: 0 };
+      rank[l.productId][l.status === "廃棄" ? "d" : "v"] += l.qty;
+    }
+  });
+  var ids = Object.keys(rank).sort(function (a, b) { return (rank[b].d * 2 + rank[b].v) - (rank[a].d * 2 + rank[a].v); }).slice(0, 5);
+  var max = Math.max.apply(null, [1].concat(ids.map(function (id) { return rank[id].d + rank[id].v; })));
+  h += '<section class="sec" style="padding-top:24px"><h2>廃棄・値引きが多かった商品</h2>';
+  if (ids.length) {
+    h += '<div class="card" style="padding:6px 14px 12px">' + ids.map(function (id) {
+      var r = rank[id];
+      return '<div style="padding:10px 0 4px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px">' +
+        '<span style="font-weight:700">' + esc(productById(id).name) + '</span><span style="color:var(--sub);white-space:nowrap">廃棄 ' + r.d + '個 ・ 値引き ' + r.v + '個</span></div>' +
+        '<div class="track"><span style="width:' + (r.d / max * 100) + '%;background:var(--red)"></span><span style="width:' + (r.v / max * 100) + '%;background:var(--bar-amber)"></span></div></div>';
+    }).join("") + '<div style="display:flex;gap:16px;padding-top:8px;font-size:12px;color:var(--sub)">' +
+      '<span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:var(--red)"></span>廃棄</span>' +
+      '<span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:var(--bar-amber)"></span>値引き</span></div></div>';
+  } else h += '<div class="empty">この月は廃棄・値引きがありません</div>';
+  h += '</section>';
+
+  var doneM = data.lots.filter(function (l) { return l.status !== "未対応" && monthKey(l.doneAt) === mk; });
+  var late = doneM.filter(function (l) { return String(l.doneAt).slice(0, 10) > l.expiryDate; });
+  var rate = doneM.length ? Math.round((doneM.length - late.length) / doneM.length * 100) : null;
+  h += '<section class="sec" style="padding-top:24px"><h2>チェックの実施状況</h2><div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">';
+  if (rate === null) h += '<p class="note" style="font-size:15px">この月の対応記録はまだありません</p>';
+  else {
+    h += '<div style="display:flex;align-items:baseline;justify-content:space-between"><span style="font-size:15px">期限日までに対応できた割合</span>' +
+      '<span style="font-family:var(--num);font-size:30px;font-weight:700">' + rate + '%</span></div>' +
+      '<div class="track"><span style="width:' + rate + '%;background:var(--green)"></span></div>' +
+      '<p class="note">期限を過ぎてから対応したもの：' + late.length + '件（全' + doneM.length + '件中）</p>';
+  }
+  h += '</div></section>';
+  return h;
+}
+
+// ---------- register / edit product ----------
+var reg = null;
+function startRegister(productId, editOnly) {
+  var p = productId ? productById(productId) : null;
+  reg = {
+    productId: p ? p.id : "", jan: p ? p.jan : "", name: p ? p.name : "", category: p ? p.category : "お菓子",
+    location: p ? p.location : "", daysBefore: p ? p.daysBefore : 7, photo: undefined, matched: !!p && !editOnly,
+    editOnly: !!editOnly, expiry: "", expiryRaw: "", qty: 1, scanMsg: "", error: ""
+  };
+  view = { name: "register", back: view };
+  rerender();
+  window.scrollTo(0, 0);
+}
+function locations() {
+  var set = {};
+  data.products.forEach(function (p) { if (p.location) set[p.location] = 1; });
+  if (reg && reg.location) set[reg.location] = 1;
+  return Object.keys(set);
+}
+function regPhotoSrc() {
+  if (reg.photo !== undefined) return reg.photo;
+  var p = productById(reg.productId);
+  return p ? photoOf(p) : "";
+}
+function renderRegister() {
+  var h = '<div class="bar"><button type="button" class="icon-btn" data-act="back" aria-label="戻る">' + ICON_BACK + '</button>' +
+    '<h1>' + (reg.editOnly ? "商品を編集" : "商品を登録") + '</h1></div>';
+  var recent = !reg.editOnly && !reg.matched ? recentProducts(8) : [];
+  if (recent.length) {
+    h += '<div class="foot" style="padding-top:16px"><p class="label">よく登録する商品</p><div class="quick">' + recent.map(function (p) {
+      return '<button type="button" data-act="reg-pick" data-id="' + esc(p.id) + '"><b>' + esc(p.name) + '</b>' + (p.location ? '<span>' + esc(p.location) + '</span>' : "") + '</button>';
+    }).join("") + '</div></div>';
+  }
+  if (!reg.editOnly) {
+    h += '<button type="button" class="scan" data-act="scan"><span class="frame"><svg width="160" height="48" viewBox="0 0 160 48" aria-hidden="true"><g fill="#fff" opacity=".85"><rect x="0" width="4" height="48"/><rect x="8" width="2" height="48"/><rect x="14" width="6" height="48"/><rect x="24" width="2" height="48"/><rect x="30" width="4" height="48"/><rect x="38" width="2" height="48"/><rect x="44" width="6" height="48"/><rect x="54" width="4" height="48"/><rect x="62" width="2" height="48"/><rect x="68" width="6" height="48"/><rect x="78" width="2" height="48"/><rect x="84" width="4" height="48"/><rect x="92" width="2" height="48"/><rect x="98" width="6" height="48"/><rect x="108" width="2" height="48"/><rect x="114" width="4" height="48"/><rect x="122" width="6" height="48"/><rect x="132" width="2" height="48"/><rect x="138" width="4" height="48"/><rect x="146" width="2" height="48"/><rect x="152" width="6" height="48"/></g><rect y="23" width="160" height="2" fill="#FF5A3C"/></svg></span>' +
+      '<span id="scan-msg">' + esc(reg.scanMsg || "タップしてバーコードを撮る") + '</span>' +
+      '<span style="font-size:12px;font-weight:500;color:#A9AEB8">10〜15cm離して、バーコードを真ん中に大きく。ピントが合ってから撮ってください</span></button>';
+  }
+  if (reg.matched) {
+    var p = productById(reg.productId);
+    var src = regPhotoSrc();
+    h += '<div class="found"><div class="thumb">' + (src ? '<img alt="" src="' + esc(src) + '">' : ICON_BAG) + '</div><div style="flex:1">' +
+      '<p class="ok">✓ 前回の登録から入力しました</p><p style="margin:2px 0 0;font-size:18px;font-weight:700">' + esc(p ? p.name : reg.name) + '</p>' +
+      '<p class="meta">' + esc([reg.category, reg.jan].filter(Boolean).join(" ・ ")) + '</p></div>' +
+      '<button type="button" class="link-btn" data-act="reg-unmatch">別の商品</button></div>';
+  }
+  h += '<div class="foot" style="gap:20px">';
+  if (!reg.matched) {
+    h += '<div class="field"><label class="label" for="r-name">商品名</label>' +
+      '<input id="r-name" class="input" autocomplete="off" placeholder="例：ポテトチップス うすしお" value="' + esc(reg.name) + '">' +
+      '<div class="suggest" id="r-suggest"></div></div>';
+    if (!reg.editOnly) {
+      h += '<div class="field"><label class="label" for="r-jan">バーコードの番号（任意）</label>' +
+        '<input id="r-jan" class="input" inputmode="numeric" autocomplete="off" placeholder="例：4901330500000" value="' + esc(reg.jan) + '"></div>';
+    } else {
+      h += '<div class="field"><label class="label" for="r-jan">バーコードの番号（任意）</label><input id="r-jan" class="input" inputmode="numeric" autocomplete="off" value="' + esc(reg.jan) + '"></div>';
+    }
+    h += '<div class="field"><p class="label">カテゴリ</p><div class="pills" id="r-cat">' + data.categories.map(function (c) {
+      return '<button type="button" class="pill' + (reg.category === c ? " on" : "") + '" data-v="' + esc(c) + '">' + esc(c) + '</button>';
+    }).join("") + '</div></div>';
+    var psrc = regPhotoSrc();
+    h += '<div class="field"><p class="label">商品の写真（任意）</p><div class="photo-row"><div class="thumb">' + (psrc ? '<img alt="" src="' + esc(psrc) + '">' : ICON_BAG) + '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:6px;flex:1"><button type="button" class="b" data-act="photo">' + (psrc ? "写真を変える" : "写真を撮る・選ぶ") + '</button>' +
+      (psrc ? '<button type="button" class="b" style="color:var(--red)" data-act="photo-remove">写真を外す</button>' : "") + '</div></div></div>';
+  }
+  if (!reg.editOnly) {
+    h += '<div class="field"><label class="label" for="r-exp4">消費期限（月日を4桁で。例：12月14日 → 1214）</label>' +
+      '<div class="datebox"><input id="r-exp4" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="1214" value="' + esc(reg.expiryRaw) + '">' +
+      '<span id="r-wd">' + esc(expiryLabel(reg.expiry)) + '</span></div>' +
+      '<p class="note" id="r-exp-msg"></p>' +
+      '<button type="button" class="link-btn" style="align-self:flex-start;padding:0" data-act="cal">カレンダーで選ぶ</button>' +
+      '<input id="r-exp" type="date" class="input hidden" aria-label="カレンダーで消費期限を選ぶ" value="' + esc(reg.expiry) + '"></div>';
+    h += '<div class="field"><p class="label">個数</p><div class="stepper"><button type="button" data-act="qty" data-v="-1" aria-label="1個減らす">−</button>' +
+      '<input id="r-qty" inputmode="numeric" aria-label="個数" value="' + reg.qty + '"><button type="button" data-act="qty" data-v="1" aria-label="1個増やす">＋</button></div></div>';
+  }
+  h += '<div class="field"><p class="label">置き場所</p><div class="pills" id="r-loc">' + locations().map(function (l) {
+    return '<button type="button" class="pill' + (reg.location === l ? " on" : "") + '" data-v="' + esc(l) + '">' + esc(l) + '</button>';
+  }).join("") + '<button type="button" class="pill add" data-act="loc-add">＋ 追加</button></div>' +
+    '<input id="r-loc-new" class="input hidden" placeholder="新しい置き場所（例：レジ横）" aria-label="新しい置き場所"></div>';
+  h += '<div class="field"><p class="label">チェック開始</p><div class="grid4" id="r-days">' + [0, 3, 7, 14].map(function (n) {
+    return '<button type="button" class="seg' + (reg.daysBefore === n ? " on" : "") + '" data-v="' + n + '">' + (n ? n + "日前" : "当日") + '</button>';
+  }).join("") + '</div><div style="display:flex;align-items:center;gap:8px;font-size:15px">期限の<input id="r-days-n" class="input" style="width:84px;text-align:center" inputmode="numeric" aria-label="何日前から" value="' + reg.daysBefore + '">日前から</div>' +
+    '<p class="note" id="r-days-note"></p></div>';
+  h += '</div><div class="foot" style="padding-bottom:28px">' + (reg.error ? '<p class="err" id="r-err">' + esc(reg.error) + '</p>' : '<p class="err hidden" id="r-err"></p>') +
+    '<button type="button" class="big" id="r-save" data-act="reg-save">' + (reg.editOnly ? "変更を保存する" : "登録する") + '</button>' +
+    (reg.editOnly ? "" : '<button type="button" class="b" style="min-height:52px" data-act="reg-save" data-v="again">登録して、同じ商品の別の期限を続けて入れる</button>') + '</div>';
+  $("view").innerHTML = h;
+  bindRegister();
+}
+function recentProducts(n) {
+  // most recently registered first, then the rest
+  var last = {};
+  data.lots.forEach(function (l) { if (!last[l.productId] || l.createdAt > last[l.productId]) last[l.productId] = l.createdAt; });
+  return data.products.slice().sort(function (a, b) {
+    var x = last[a.id] || a.createdAt || "", y = last[b.id] || b.createdAt || "";
+    return x < y ? 1 : x > y ? -1 : 0;
+  }).slice(0, n);
+}
+// "1214" -> this year's Dec 14 (next year if that is well past); also takes YYMMDD and YYYYMMDD
+function parseExpiry(raw) {
+  var d = String(raw || "").replace(/[^0-9]/g, "");
+  var now = new Date(), y, m, day, guessYear = false;
+  if (d.length === 4) { y = now.getFullYear(); m = +d.slice(0, 2); day = +d.slice(2, 4); guessYear = true; }
+  else if (d.length === 6) { y = 2000 + +d.slice(0, 2); m = +d.slice(2, 4); day = +d.slice(4, 6); }
+  else if (d.length === 8) { y = +d.slice(0, 4); m = +d.slice(4, 6); day = +d.slice(6, 8); }
+  else return "";
+  var dt = new Date(y, m - 1, day);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== day) return "";
+  var ymd = ymdOf(dt);
+  if (guessYear && ymd < addDays(todayYmd(), -30)) ymd = ymdOf(new Date(y + 1, m - 1, day));
+  return ymd;
+}
+function expiryLabel(ymd) {
+  if (!ymd) return "";
+  var p = ymd.split("-");
+  return (+p[0] !== new Date().getFullYear() ? p[0] + "年" : "") + mdJa(ymd);
+}
+function rawOf(ymd) { var p = ymd.split("-"); return p[1] + p[2]; }
+function bindRegister() {
+  var name = $("r-name");
+  if (name) {
+    name.addEventListener("input", function () { reg.name = name.value; paintSuggest(); });
+    paintSuggest();
+  }
+  var jan = $("r-jan");
+  if (jan) jan.addEventListener("change", function () { reg.jan = jan.value.replace(/[^0-9]/g, ""); if (!reg.editOnly) matchJan(reg.jan, false); });
+  var cat = $("r-cat");
+  if (cat) cat.addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (!b) return; reg.category = b.getAttribute("data-v"); markOn(cat, b); });
+  var exp4 = $("r-exp4"), exp = $("r-exp");
+  if (exp4) {
+    exp4.addEventListener("input", function () {
+      reg.expiryRaw = exp4.value.replace(/[^0-9]/g, "");
+      reg.expiry = parseExpiry(reg.expiryRaw);
+      $("r-wd").textContent = expiryLabel(reg.expiry);
+      var n = reg.expiryRaw.length;
+      $("r-exp-msg").textContent = !reg.expiry && (n === 4 || n === 6 || n >= 8) ? "その日付はありません。もう一度入れてください" : "";
+      if (reg.expiry) exp.value = reg.expiry;
+      paintDaysNote();
+    });
+    exp.addEventListener("change", function () {
+      reg.expiry = exp.value; reg.expiryRaw = exp.value ? rawOf(exp.value) : "";
+      exp4.value = reg.expiryRaw; $("r-wd").textContent = expiryLabel(reg.expiry); $("r-exp-msg").textContent = ""; paintDaysNote();
+    });
+  }
+  var qty = $("r-qty");
+  if (qty) qty.addEventListener("input", function () { reg.qty = Math.max(1, parseInt(qty.value, 10) || 1); });
+  var loc = $("r-loc");
+  loc.addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (!b) return; reg.location = reg.location === b.getAttribute("data-v") ? "" : b.getAttribute("data-v"); Array.prototype.forEach.call(loc.querySelectorAll("[data-v]"), function (c) { c.classList.toggle("on", c.getAttribute("data-v") === reg.location); }); });
+  var locNew = $("r-loc-new");
+  locNew.addEventListener("change", function () { var v = locNew.value.trim(); if (v) { reg.location = v; renderRegister(); } });
+  var days = $("r-days"), daysN = $("r-days-n");
+  days.addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (!b) return; reg.daysBefore = +b.getAttribute("data-v"); daysN.value = reg.daysBefore; markOn(days, b); paintDaysNote(); });
+  daysN.addEventListener("input", function () {
+    reg.daysBefore = Math.min(365, Math.max(0, parseInt(daysN.value, 10) || 0));
+    Array.prototype.forEach.call(days.children, function (c) { c.classList.toggle("on", +c.getAttribute("data-v") === reg.daysBefore); });
+    paintDaysNote();
+  });
+  paintDaysNote();
+}
+function markOn(root, b) { Array.prototype.forEach.call(root.children, function (c) { c.classList.toggle("on", c === b); }); }
+function paintDaysNote() {
+  var el = $("r-days-note"); if (!el) return;
+  var p = reg.productId ? productById(reg.productId) : null;
+  var txt = p && !reg.editOnly ? "この商品はいつも「" + (p.daysBefore ? p.daysBefore + "日前" : "当日") + "」です。" : "";
+  if (reg.expiry) {
+    var start = addDays(reg.expiry, -reg.daysBefore);
+    txt += start <= todayYmd() ? "登録するとすぐ「今日やること」に出ます。" : mdJa(start) + "から「今日やること」に出ます。";
+  }
+  el.textContent = txt;
+}
+function paintSuggest() {
+  var box = $("r-suggest"); if (!box) return;
+  var q = reg.name.trim().toLowerCase();
+  if (reg.editOnly || q.length < 1) { box.innerHTML = ""; return; }
+  var hits = data.products.filter(function (p) { return p.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 4);
+  box.innerHTML = hits.map(function (p) {
+    return '<button type="button" data-act="reg-pick" data-id="' + esc(p.id) + '">登録済み：' + esc(p.name) + (p.location ? "（" + esc(p.location) + "）" : "") + '</button>';
+  }).join("");
+}
+function matchJan(code, fromScan) {
+  var p = null;
+  data.products.forEach(function (x) { if (code && x.jan === code) p = x; });
+  if (p) {
+    reg.productId = p.id; reg.jan = p.jan; reg.name = p.name; reg.category = p.category; reg.location = p.location;
+    reg.daysBefore = p.daysBefore; reg.photo = undefined; reg.matched = true; reg.scanMsg = "読み取りました：" + code;
+  } else {
+    reg.jan = code;
+    if (!fromScan) return; // typed by hand with no match: keep the screen as it is
+    reg.scanMsg = "新しい商品です：" + code + "（商品名を入れてください）";
+  }
+  renderRegister();
+  if (!p && $("r-name")) $("r-name").focus();
+  else if (p) focusDate();
+}
+function focusDate() { var e = $("r-exp4"); if (e) { e.focus(); try { e.scrollIntoView({ block: "center" }); } catch (er) {} } }
+function saveRegister(again) {
+  var errEl = $("r-err");
+  var showErr = function (m) { reg.error = m; errEl.textContent = m; errEl.classList.remove("hidden"); };
+  if (needStaff()) return;
+  if (!reg.matched && !String(reg.name).trim()) { showErr("商品名を入れてください"); return; }
+  if (!reg.editOnly && !/^\d{4}-\d{2}-\d{2}$/.test(reg.expiry)) { showErr("消費期限を入れてください"); return; }
+  var p = {
+    id: reg.productId || "", jan: reg.jan, name: reg.matched ? (productById(reg.productId) || {}).name || reg.name : reg.name.trim(),
+    category: reg.category, location: reg.location, daysBefore: reg.daysBefore
+  };
+  if (reg.photo !== undefined) p.photo = reg.photo;
+  var lot = reg.editOnly ? null : { expiryDate: reg.expiry, qty: reg.qty };
+  var btns = document.querySelectorAll('[data-act="reg-save"]');
+  Array.prototype.forEach.call(btns, function (b) { b.disabled = true; });
+  $("r-save").textContent = "保存中…";
+  server("registerItem", passcode, me, p, lot).then(function (pid) {
+    if (reg.photo !== undefined) photos[pid] = { at: "local", src: reg.photo };
+    return refresh().then(function () { return pid; });
+  }).then(function (pid) {
+    toast(reg.editOnly ? "保存しました" : "登録しました");
+    if (again) {
+      var keep = productById(pid);
+      reg.productId = pid; reg.matched = true; reg.expiry = ""; reg.expiryRaw = ""; reg.qty = 1; reg.photo = undefined; reg.error = "";
+      reg.scanMsg = keep ? "続けて「" + keep.name + "」の別の期限を入れてください" : "";
+      renderRegister();
+      focusDate();
+    } else {
+      view = reg.editOnly ? { name: "product", id: pid, back: (view.back && view.back.back) || { name: "home" } } : (view.back || { name: "home" });
+      reg = null;
+      rerender();
+    }
+  }, function (e) {
+    Array.prototype.forEach.call(btns, function (b) { b.disabled = false; });
+    $("r-save").textContent = reg.editOnly ? "変更を保存する" : "登録する";
+    if (e.code === "passcode") { openPasscode(true); return; }
+    showErr("保存できませんでした。通信状態を確認して、もう一度お試しください。");
+  });
+}
+
+// ---------- photos & barcode ----------
+function loadImage(file) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () { resolve({ img: img, url: url }); };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("load")); };
+    img.src = url;
+  });
+}
+function shrinkPhoto(file) {
+  return loadImage(file).then(function (o) {
+    var img = o.img;
+    var tries = [[420, 0.68], [360, 0.6], [300, 0.55], [240, 0.5], [180, 0.45]];
+    for (var i = 0; i < tries.length; i++) {
+      var k = Math.min(1, tries[i][0] / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      var d = c.toDataURL("image/jpeg", tries[i][1]);
+      if (d.indexOf(PHOTO_PREFIX) === 0 && d.length < 48000) { URL.revokeObjectURL(o.url); return d; }
+    }
+    URL.revokeObjectURL(o.url);
+    throw new Error("too big");
+  });
+}
+var zxingLoading = null;
+function loadZxing() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  if (zxingLoading) return zxingLoading;
+  zxingLoading = new Promise(function (resolve, reject) {
+    var s = document.createElement("script");
+    s.src = "zxing.min.js";   // @zxing/library 0.21.3 (Apache-2.0), kept with the app
+    s.onload = function () { window.ZXing ? resolve(window.ZXing) : reject(new Error("zxing")); };
+    s.onerror = function () { zxingLoading = null; reject(new Error("zxing")); };
+    document.head.appendChild(s);
+  });
+  return zxingLoading;
+}
+// Read a JAN/EAN barcode from a photo at full resolution, trying several crops and
+// sizes, since phone photos show the barcode small, a little blurred or tilted.
+// (zxing 0.20.0 failed every scan after the first one; 0.21.3 does not.)
+function validEan(code) {
+  if (!/^(\d{8}|\d{12}|\d{13})$/.test(code)) return false;
+  var d = code.split("").map(Number), check = d.pop(), sum = 0;
+  for (var i = d.length - 1, w = 3; i >= 0; i--, w = w === 3 ? 1 : 3) sum += d[i] * w;
+  return (10 - sum % 10) % 10 === check;
+}
+function barcodeVariants(img) {
+  var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  function make(sx, sy, sw, sh, maxSide, rotate, contrast) {
+    var k = Math.min(maxSide / Math.max(sw, sh), 2);
+    var w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+    var c = document.createElement("canvas");
+    c.width = rotate ? h : w; c.height = rotate ? w : h;
+    var x = c.getContext("2d", { willReadFrequently: true });
+    if (contrast) x.filter = "grayscale(1) contrast(1.6)";
+    if (rotate) { x.translate(h, 0); x.rotate(Math.PI / 2); }
+    x.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+    return c;
+  }
+  var band = [0, H * 0.3, W, H * 0.4], mid = [W * 0.15, H * 0.38, W * 0.7, H * 0.24], col = [W * 0.3, 0, W * 0.4, H];
+  return [
+    function () { return make(band[0], band[1], band[2], band[3], 3000); },   // centre strip, full detail
+    function () { return make(0, 0, W, H, 1400); },                           // whole photo
+    function () { return make(mid[0], mid[1], mid[2], mid[3], 3000); },
+    function () { return make(band[0], band[1], band[2], band[3], 1200); },
+    function () { return make(band[0], band[1], band[2], band[3], 3000, false, true); },
+    function () { return make(0, 0, W, H, 4100); },
+    function () { return make(col[0], col[1], col[2], col[3], 3000, true); },  // printed sideways
+    function () { return make(0, 0, W, H, 1400, true); }
+  ];
+}
+function decodeWithZxing(Z, variants) {
+  var hints = new Map();
+  hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+  var reader = new Z.MultiFormatReader();
+  reader.setHints(hints);
+  var binarizers = [Z.HybridBinarizer, Z.GlobalHistogramBinarizer];
+  for (var i = 0; i < variants.length; i++) {
+    var c = variants[i]();
+    for (var b = 0; b < binarizers.length; b++) {
+      try {
+        var text = reader.decode(new Z.BinaryBitmap(new binarizers[b](new Z.HTMLCanvasElementLuminanceSource(c))), hints).getText();
+        if (validEan(text)) return text;
+      } catch (e) { /* not found in this crop */ } finally { reader.reset(); }
+    }
+  }
+  return "";
+}
+function decodeWithDetector(img) {
+  if (!("BarcodeDetector" in window)) return Promise.resolve("");
+  var det;
+  try { det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] }); } catch (e) { return Promise.resolve(""); }
+  return det.detect(img).then(function (r) {
+    for (var i = 0; i < r.length; i++) if (validEan(String(r[i].rawValue))) return String(r[i].rawValue);
+    return "";
+  }).catch(function () { return ""; });
+}
+function decodeBarcode(file) {
+  return loadImage(file).then(function (o) {
+    var done = function (v) { URL.revokeObjectURL(o.url); return v; };
+    return decodeWithDetector(o.img).then(function (code) {
+      if (code) return code;
+      return loadZxing().then(function (Z) {
+        // let "読み取り中…" paint before the heavy work
+        return new Promise(function (res) { setTimeout(function () { res(decodeWithZxing(Z, barcodeVariants(o.img))); }, 30); });
+      });
+    }).then(done, function (e) { done(); throw e; });
+  });
+}
+$("file-barcode").addEventListener("change", function (e) {
+  var f = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!f || !reg) return;
+  var msg = $("scan-msg"); if (msg) msg.textContent = "読み取り中…";
+  decodeBarcode(f).then(function (code) {
+    code = String(code || "").replace(/[^0-9]/g, "");
+    if (!code) throw new Error("none");
+    matchJan(code, true);
+  }).catch(function () {
+    reg.scanMsg = "読み取れませんでした。少し離してピントを合わせ、もう一度撮ってください（番号の入力もできます）";
+    var m = $("scan-msg"); if (m) m.textContent = reg.scanMsg;
+  });
+});
+$("file-photo").addEventListener("change", function (e) {
+  var f = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!f || !reg) return;
+  shrinkPhoto(f).then(function (d) { reg.photo = d; renderRegister(); }, function () { toast("写真を読み込めませんでした", true); });
+});
+
+// ---------- live camera scanner ----------
+var scan = { stream: null, timer: null, busy: false, Z: null, reader: null, canvas: null };
+function openScanner() {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { $("file-barcode").click(); return; }
+  $("scanner").classList.remove("hidden");
+  $("scan-live-msg").textContent = "カメラを起動しています…";
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+    .then(function (stream) {
+      if ($("scanner").classList.contains("hidden")) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      scan.stream = stream;
+      var track = stream.getVideoTracks()[0];
+      try { track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(function () {}); } catch (e) {}
+      var v = $("scan-video"); v.srcObject = stream; v.play().catch(function () {});
+      $("scan-live-msg").textContent = "バーコードを枠に合わせてください";
+      loadZxing().then(function (Z) {
+        scan.Z = Z;
+        var hints = new Map();
+        hints.set(Z.DecodeHintType.TRY_HARDER, true);
+        hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+        scan.reader = new Z.MultiFormatReader(); scan.reader.setHints(hints); scan.hints = hints;
+      }).catch(function () {});
+      scan.timer = setInterval(scanFrame, 250);
+    }, function () {
+      $("scan-live-msg").textContent = "カメラを使えませんでした。「写真で撮る」で読み取れます";
+    });
+}
+function closeScanner() {
+  clearInterval(scan.timer); scan.timer = null;
+  if (scan.stream) scan.stream.getTracks().forEach(function (t) { t.stop(); });
+  scan.stream = null;
+  $("scan-video").srcObject = null;
+  $("scanner").classList.add("hidden");
+}
+function scanFrame() {
+  var v = $("scan-video");
+  if (scan.busy || !v.videoWidth) return;
+  scan.busy = true;
+  var vw = v.videoWidth, vh = v.videoHeight;
+  // the part of the frame inside the on-screen guide (middle band)
+  var sx = 0, sy = Math.round(vh * 0.3), sw = vw, sh = Math.round(vh * 0.4);
+  var c = scan.canvas || (scan.canvas = document.createElement("canvas"));
+  c.width = sw; c.height = sh;
+  c.getContext("2d", { willReadFrequently: true }).drawImage(v, sx, sy, sw, sh, 0, 0, sw, sh);
+  var found = function (code) {
+    if (!code || !reg || $("scanner").classList.contains("hidden")) return false;
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    closeScanner();
+    matchJan(code, true);
+    return true;
+  };
+  decodeWithDetector(c).then(function (code) {
+    if (found(code)) return;
+    if (scan.Z && scan.reader) {
+      var bins = [scan.Z.HybridBinarizer, scan.Z.GlobalHistogramBinarizer];
+      for (var b = 0; b < bins.length; b++) {
+        try {
+          var t = scan.reader.decode(new scan.Z.BinaryBitmap(new bins[b](new scan.Z.HTMLCanvasElementLuminanceSource(c))), scan.hints).getText();
+          if (validEan(t) && found(t)) return;
+        } catch (e) {} finally { scan.reader.reset(); }
+      }
+    }
+  }).then(function () { scan.busy = false; }, function () { scan.busy = false; });
+}
+
+// ---------- lot actions ----------
+function setStatus2(lotId, status) {
+  if (needStaff()) return;
+  var l = lotById(lotId); if (!l) return;
+  var before = { status: l.status, doneBy: l.doneBy, doneAt: l.doneAt };
+  l.status = status;
+  if (status === "未対応") { l.doneBy = ""; l.doneAt = ""; }
+  else { var n = new Date(); l.doneBy = me; l.doneAt = todayYmd() + " " + pad2(n.getHours()) + ":" + pad2(n.getMinutes()); }
+  rerender();
+  server("setLotStatus", passcode, me, lotId, status).then(function () { refresh(); }, function (e) {
+    l.status = before.status; l.doneBy = before.doneBy; l.doneAt = before.doneAt; rerender(); fail(e);
+  });
+}
+
+// ---------- sheets: staff, passcode, lot edit, confirm ----------
+function openSheet(html) { $("sheet").innerHTML = html; $("overlay").classList.remove("hidden"); }
+function closeSheet() { $("overlay").classList.add("hidden"); $("sheet").innerHTML = ""; }
+$("overlay").addEventListener("click", function (e) { if (e.target === $("overlay") && !$("overlay").dataset.lock) closeSheet(); });
+
+function openStaffPicker(required) {
+  $("overlay").dataset.lock = required ? "1" : "";
+  openSheet('<h2>担当を選ぶ</h2><p class="note" style="font-size:15px">この端末で作業する人を選んでください。「値引き」や「廃棄」の記録に名前が残ります。</p>' +
+    '<div class="pills">' + data.staff.map(function (s) { return '<button type="button" class="pill' + (s === me ? " on" : "") + '" data-act="staff-pick" data-v="' + esc(s) + '">' + esc(s) + '</button>'; }).join("") + '</div>' +
+    '<div style="display:flex;gap:8px"><input id="staff-new" class="input" placeholder="名前を追加（例：田中）" aria-label="追加する名前"><button type="button" class="b b-ink" style="padding:0 16px;white-space:nowrap" data-act="staff-add">追加</button></div>' +
+    (required ? "" : '<button type="button" class="b" data-act="close">閉じる</button>'));
+}
+function openPasscode(wrong) {
+  $("overlay").dataset.lock = "1";
+  openSheet('<h2>合言葉を入力</h2><p class="note" style="font-size:15px">お店で決めた合言葉を入れてください。この端末では次回から入力不要です。</p>' +
+    '<input id="pass-in" class="input" type="password" autocomplete="off" aria-label="合言葉">' +
+    (wrong ? '<p class="err">合言葉が違います</p>' : "") + '<button type="button" class="big" data-act="pass-ok">はじめる</button>');
+  setTimeout(function () { var i = $("pass-in"); if (i) i.focus(); }, 50);
+}
+function openLotEdit(lotId) {
+  var l = lotById(lotId); if (!l) return;
+  $("overlay").dataset.lock = "";
+  openSheet('<h2>期限・個数を修正</h2><div class="field"><label class="label" for="le-exp">消費期限</label><div class="datebox"><input id="le-exp" type="date" value="' + esc(l.expiryDate) + '"></div></div>' +
+    '<div class="field"><label class="label" for="le-qty">個数</label><input id="le-qty" class="input" inputmode="numeric" value="' + l.qty + '"></div>' +
+    '<button type="button" class="big" data-act="lot-save" data-id="' + esc(l.id) + '">保存する</button>' +
+    '<button type="button" class="b" style="color:var(--red)" data-act="lot-delete" data-id="' + esc(l.id) + '">この期限の分を削除</button>' +
+    '<button type="button" class="b" data-act="close">やめる</button>');
+}
+function confirmSheet(text, okLabel, act, id) {
+  $("overlay").dataset.lock = "";
+  openSheet('<h2>' + esc(text) + '</h2><button type="button" class="big" style="background:var(--red)" data-act="' + act + '" data-id="' + esc(id) + '">' + esc(okLabel) + '</button><button type="button" class="b" data-act="close">やめる</button>');
+}
+
+// ---------- one click handler for everything ----------
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
+  var act = b.getAttribute("data-act"), id = b.getAttribute("data-id"), v = b.getAttribute("data-v");
+  switch (act) {
+    case "tab": view = { name: v }; rerender(); window.scrollTo(0, 0); break;
+    case "product": view = { name: "product", id: id, back: view }; rerender(); window.scrollTo(0, 0); break;
+    case "back": view = view.back || { name: "home" }; reg = null; rerender(); break;
+    case "register": if (!needStaff()) startRegister(id || "", false); break;
+    case "edit-product": startRegister(id, true); break;
+    case "status": setStatus2(id, v); break;
+    case "toggle-safe": showSafe = !showSafe; rerender(); break;
+    case "month": reportOffset = Math.min(0, reportOffset + Number(v)); rerender(); break;
+    case "staff": openStaffPicker(false); break;
+    case "staff-pick": me = v; store.set("expiry-staff", me); $("overlay").dataset.lock = ""; closeSheet(); rerender(); break;
+    case "staff-add":
+      var n = ($("staff-new").value || "").trim().slice(0, 20); if (!n) return;
+      b.disabled = true;
+      server("addStaff", passcode, n).then(function () {
+        if (data.staff.indexOf(n) < 0) data.staff.push(n);
+        me = n; store.set("expiry-staff", me); $("overlay").dataset.lock = ""; closeSheet(); rerender();
+      }, function (er) { b.disabled = false; fail(er); });
+      break;
+    case "pass-ok":
+      passcode = ($("pass-in").value || "").trim(); store.set("expiry-passcode", passcode);
+      $("overlay").dataset.lock = ""; closeSheet(); refresh(); break;
+    case "close": $("overlay").dataset.lock = ""; closeSheet(); break;
+    case "lot-edit": openLotEdit(id); break;
+    case "lot-save":
+      var ex = $("le-exp").value, q = Math.max(1, parseInt($("le-qty").value, 10) || 1);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ex)) return;
+      b.disabled = true;
+      server("updateLot", passcode, me, id, ex, q).then(function () { closeSheet(); return refresh(); }, function (er) { b.disabled = false; fail(er); });
+      break;
+    case "lot-delete": confirmSheet("この期限の分を削除しますか？", "削除する", "lot-delete-ok", id); break;
+    case "lot-delete-ok":
+      b.disabled = true;
+      server("deleteLot", passcode, me, id).then(function () { closeSheet(); return refresh(); }, function (er) { closeSheet(); fail(er); });
+      break;
+    case "delete-product": confirmSheet("この商品と、すべての期限の分を削除しますか？", "削除する", "product-delete-ok", id); break;
+    case "product-delete-ok":
+      b.disabled = true;
+      server("deleteProduct", passcode, me, id).then(function () { closeSheet(); view = { name: "list" }; return refresh(); }, function (er) { closeSheet(); fail(er); });
+      break;
+    case "scan": openScanner(); break;
+    case "scan-photo": closeScanner(); $("file-barcode").click(); break;
+    case "scan-close": closeScanner(); break;
+    case "photo": $("file-photo").click(); break;
+    case "photo-remove": reg.photo = ""; renderRegister(); break;
+    case "reg-unmatch": reg.matched = false; reg.productId = ""; reg.name = ""; reg.jan = ""; reg.scanMsg = ""; renderRegister(); break;
+    case "reg-pick":
+      var pp = productById(id); if (!pp) return;
+      reg.productId = pp.id; reg.jan = pp.jan; reg.name = pp.name; reg.category = pp.category; reg.location = pp.location; reg.daysBefore = pp.daysBefore; reg.matched = true; reg.photo = undefined;
+      renderRegister(); focusDate(); break;
+    case "cal":
+      var ce = $("r-exp"); ce.classList.remove("hidden");
+      try { ce.showPicker ? ce.showPicker() : ce.focus(); } catch (er) { ce.focus(); }
+      break;
+    case "loc-add": var ln = $("r-loc-new"); ln.classList.remove("hidden"); ln.focus(); break;
+    case "qty": reg.qty = Math.max(1, (parseInt($("r-qty").value, 10) || 1) + Number(v)); $("r-qty").value = reg.qty; break;
+    case "reg-save": saveRegister(v === "again"); break;
+  }
+});
+
+// ---------- start ----------
+rerender();
+var cached = readCache();
+if (cached) {
+  applyData(cached);                 // last list, instantly
+  setStatus("最新の状態に更新中…");
+  photoDb.all().then(function (all) {
+    Object.keys(all).forEach(function (k) { if (!photos[k]) photos[k] = all[k]; });
+    if (view.name !== "register") rerender();
+  }).then(refresh);
+} else {
+  refresh();
+}
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
+setTimeout(function () { if (!loaded && !statusBad) setStatus("時間がかかっています。通信状態を確認して、アプリを開き直してみてください。"); }, 20000);
+setInterval(function () { if (!document.hidden && $("overlay").classList.contains("hidden") && view.name !== "register") refresh(); }, 60000);
+document.addEventListener("visibilitychange", function () { if (!document.hidden && loaded && view.name !== "register") refresh(); });
+})();
+</script>
+</body>
+</html>
