@@ -672,7 +672,7 @@ function renderRegister() {
   h += '<div class="foot" style="padding-top:16px"><div class="mode" id="r-mode">' +
     '<button type="button" class="seg' + (reg.noCheck ? "" : " on") + '" data-act="reg-mode" data-v="check">期限チェックする</button>' +
     '<button type="button" class="seg' + (reg.noCheck ? " on" : "") + '" data-act="reg-mode" data-v="plu">しない（PLU商品）</button></div></div>';
-  var recent = !reg.editOnly && !reg.matched && !reg.noCheck ? recentProducts(8) : [];
+  var recent = []; // 「よく登録する商品」は表示しない
   if (recent.length) {
     h += '<div class="foot" style="padding-top:16px"><p class="label">よく登録する商品</p><div class="quick">' + recent.map(function (p) {
       return '<button type="button" data-act="reg-pick" data-id="' + esc(p.id) + '"><b>' + esc(p.name) + '</b>' + (p.location ? '<span>' + esc(p.location) + '</span>' : "") + '</button>';
@@ -836,14 +836,32 @@ function matchJan(code, fromScan) {
   if (p) {
     reg.productId = p.id; reg.jan = p.jan; reg.name = p.name; reg.category = p.category; reg.location = p.location;
     reg.daysBefore = p.daysBefore; reg.plu = p.plu; reg.noCheck = p.noCheck; reg.photo = undefined; reg.matched = true; reg.scanMsg = "読み取りました：" + code;
-  } else {
-    reg.jan = code;
-    if (!fromScan) return; // typed by hand with no match: keep the screen as it is
-    reg.scanMsg = "新しい商品です：" + code + "（商品名を入れてください）";
+    renderRegister();
+    focusDate();
+    return;
   }
+  reg.jan = code;
+  if (!fromScan && String(reg.name).trim()) return; // typed by hand and the name is already there
+  reg.scanMsg = "新しい商品です：" + code + "（商品名を調べています…）";
   renderRegister();
-  if (!p && $("r-name")) $("r-name").focus();
-  else if (p) focusDate();
+  lookupOnline(code);
+}
+// Ask the server (Yahoo!ショッピング) for the product name of a JAN code not registered yet.
+function lookupOnline(code) {
+  var finish = function (r) {
+    if (!reg || reg.matched || reg.jan !== code) return; // the screen has moved on
+    if (r && r.name) {
+      if (!String(reg.name).trim()) reg.name = r.name;
+      if (r.category && data.categories.indexOf(r.category) >= 0) reg.category = r.category;
+      reg.scanMsg = "新しい商品です：" + code + "（商品名を自動で入れました。確認してください）";
+    } else {
+      reg.scanMsg = "新しい商品です：" + code + "（商品名を入れてください）";
+    }
+    renderRegister();
+    if (r && r.name) focusDate();
+    else if ($("r-name")) $("r-name").focus();
+  };
+  server("lookupJan", passcode, code).then(finish, function () { finish(null); });
 }
 function matchPlu(code) {
   var p = null;
