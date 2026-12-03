@@ -671,7 +671,7 @@ function renderRegister() {
     '<h1>' + (reg.editOnly ? "商品を編集" : "商品を登録") + '</h1></div>';
   h += '<div class="foot" style="padding-top:16px"><div class="mode" id="r-mode">' +
     '<button type="button" class="seg' + (reg.noCheck ? "" : " on") + '" data-act="reg-mode" data-v="check">期限チェックする</button>' +
-    '<button type="button" class="seg' + (reg.noCheck ? " on" : "") + '" data-act="reg-mode" data-v="plu">しない（PLU商品）</button></div></div>';
+    '<button type="button" class="seg' + (reg.noCheck ? " on" : "") + '" data-act="reg-mode" data-v="plu">しない（商品登録のみ）</button></div></div>';
   var recent = []; // 「よく登録する商品」は表示しない
   if (recent.length) {
     h += '<div class="foot" style="padding-top:16px"><p class="label">よく登録する商品</p><div class="quick">' + recent.map(function (p) {
