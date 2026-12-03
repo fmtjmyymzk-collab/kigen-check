@@ -103,6 +103,8 @@ h2{margin:0 4px;font-size:18px;font-weight:900}
 .stepper{display:flex;align-items:center;gap:10px}
 .stepper button{width:52px;height:52px;border-radius:12px;border:1px solid #D5D8DE;background:#fff;font-size:26px;font-weight:700}
 .stepper input{width:80px;text-align:center;font-family:var(--num);font-size:34px;font-weight:700;border:0;background:transparent}
+.ta{width:100%;min-height:180px;border:1px solid #D5D8DE;border-radius:12px;background:#fff;padding:10px 12px;font-size:16px;font-family:inherit;line-height:1.5}
+.mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .quick button{min-height:56px;text-align:left;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;flex-direction:column;justify-content:center}
 .quick b{font-size:15px;line-height:1.3}
@@ -309,6 +311,8 @@ function applyData(d) {
       if (p.photo !== null) photos[p.id] = { at: p.updatedAt, src: String(p.photo || "").indexOf(PHOTO_PREFIX) === 0 ? p.photo : "" };
       delete p.photo;
       p.daysBefore = parseInt(p.daysBefore, 10) || 0;
+      p.plu = String(p.plu || "");
+      p.noCheck = p.noCheck === true || p.noCheck === "TRUE";
     });
     d.lots.forEach(function (l) { l.qty = parseInt(l.qty, 10) || 1; });
     data = d;
@@ -460,17 +464,19 @@ function homeView() {
 }
 
 function listView() {
-  var h = topHeader("商品一覧") + '<input type="search" class="input" id="list-q" placeholder="商品名・置き場所で探す" aria-label="商品を探す" value="' + esc(view.q || "") + '">' +
-    '<div class="pills" id="list-cats">' + ["すべて"].concat(data.categories).map(function (c) {
+  var h = topHeader("商品一覧") + '<input type="search" class="input" id="list-q" placeholder="商品名・置き場所・PLUで探す" aria-label="商品を探す" value="' + esc(view.q || "") + '">' +
+    '<div class="pills" id="list-cats">' + ["すべて"].concat(data.categories).concat(["PLU商品"]).map(function (c) {
       return '<button type="button" class="pill' + ((view.cat || "すべて") === c ? " on" : "") + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
-    }).join("") + '</div></header>';
+    }).join("") + '</div>' +
+    '<button type="button" class="b" data-act="plu-import">PLU商品をまとめて登録</button></header>';
   h += '<section class="sec"><div id="list-rows"></div></section>';
   return h;
 }
 function listRowsHtml() {
   var q = (view.q || "").trim().toLowerCase(), cat = view.cat || "すべて";
   var items = data.products.filter(function (p) {
-    return (cat === "すべて" || p.category === cat) && (!q || (p.name + " " + p.location + " " + p.jan).toLowerCase().indexOf(q) >= 0);
+    var inCat = cat === "すべて" || (cat === "PLU商品" ? p.noCheck : p.category === cat);
+    return inCat && (!q || (p.name + " " + p.location + " " + p.jan + " " + p.plu).toLowerCase().indexOf(q) >= 0);
   }).map(function (p) {
     var lots = data.lots.filter(function (l) { return l.productId === p.id && l.status === "未対応"; })
       .sort(function (a, b) { return a.expiryDate < b.expiryDate ? -1 : 1; });
@@ -482,10 +488,11 @@ function listRowsHtml() {
   if (!items.length) return '<div class="empty">' + (data.products.length ? "見つかりませんでした" : "まだ商品がありません") + '</div>';
   return '<div class="card rows">' + items.map(function (it) {
     var total = it.lots.reduce(function (s, l) { return s + l.qty; }, 0);
-    var mini = it.next ? '<span class="mini ' + stampClass(it.next) + '">' + esc(mdStamp(it.next.lot.expiryDate)) + '</span>' : '<span class="mini s-done" style="font-size:14px">在庫なし</span>';
+    var mini = it.p.noCheck ? '<span class="mini s-done" style="font-size:16px">PLU</span>'
+      : it.next ? '<span class="mini ' + stampClass(it.next) + '">' + esc(mdStamp(it.next.lot.expiryDate)) + '</span>' : '<span class="mini s-done" style="font-size:14px">在庫なし</span>';
     var src = photoOf(it.p);
     return '<button type="button" class="row" data-act="product" data-id="' + esc(it.p.id) + '">' + mini +
-      '<span class="row-main"><b>' + esc(it.p.name) + '</b><span>' + esc([it.p.category, it.p.location, total ? "計" + total + "個" : ""].filter(Boolean).join(" ・ ")) + '</span></span>' +
+      '<span class="row-main"><b>' + esc(it.p.name) + '</b><span>' + esc([it.p.plu ? "PLU " + it.p.plu : "", it.p.category, it.p.location, total ? "計" + total + "個" : ""].filter(Boolean).join(" ・ ")) + '</span></span>' +
       (src ? '<span class="thumb" style="width:44px;height:44px"><img alt="" src="' + esc(src) + '"></span>' : "") + '</button>';
   }).join("") + '</div>';
 }
@@ -510,7 +517,17 @@ function productView() {
   h += '<div class="phead"><div class="thumb">' + (src ? '<img alt="' + esc(p.name) + 'の写真" src="' + esc(src) + '">' : ICON_BAG) + '</div><div>' +
     '<h1 style="font-size:22px;line-height:1.3">' + esc(p.name) + '</h1>' +
     '<p class="meta" style="font-size:14px;color:var(--sub)">' + esc([p.category, p.location].filter(Boolean).join(" ・ ")) + '</p>' +
-    '<p class="meta">いつも期限の' + p.daysBefore + '日前からチェック</p></div></div>';
+    (p.plu ? '<p class="meta">PLU ' + esc(p.plu) + '</p>' : '') +
+    '<p class="meta">' + (p.noCheck ? "期限チェックなしの商品" : "いつも期限の" + p.daysBefore + "日前からチェック") + '</p></div></div>';
+  if (p.noCheck) {
+    var plogs = data.logs.filter(function (g) { return g.productId === p.id; }).slice(-10).reverse();
+    h += '<section class="sec"><div class="empty">この商品は期限チェックをしません。期限を管理したくなったら「編集」で切り替えられます。</div></section>';
+    h += '<section class="sec" style="padding-top:28px"><h2>これまでの記録</h2>' + (plogs.length ? '<div class="card logs">' + plogs.map(function (g) {
+      return '<div class="log"><span class="d">' + esc(mdStamp(String(g.at).slice(0, 10))) + '</span><span><b>' + esc(g.text) + '</b><small>' + esc(g.staff) + " " + esc(String(g.at).slice(11, 16)) + '</small></span></div>';
+    }).join("") + '</div>' : '<div class="empty">記録はまだありません</div>') +
+      '<button type="button" class="link-btn" style="align-self:center;color:var(--red)" data-act="delete-product" data-id="' + esc(p.id) + '">この商品を削除する</button></section>';
+    return h;
+  }
   var lots = data.lots.filter(function (l) { return l.productId === p.id; }).map(enrich);
   var open = lots.filter(function (x) { return x.lot.status === "未対応"; }).sort(function (a, b) { return a.lot.expiryDate < b.lot.expiryDate ? -1 : 1; });
   var recentDone = lots.filter(function (x) { return x.lot.status !== "未対応" && daysBetween(String(x.lot.doneAt).slice(0, 10), todayYmd()) <= 7; })
@@ -631,7 +648,8 @@ function startRegister(productId, editOnly) {
   reg = {
     productId: p ? p.id : "", jan: p ? p.jan : "", name: p ? p.name : "", category: p ? p.category : "お菓子",
     location: p ? p.location : "", daysBefore: p ? p.daysBefore : 7, photo: undefined, matched: !!p && !editOnly,
-    editOnly: !!editOnly, expiry: "", expiryRaw: "", qty: 1, scanMsg: "", error: ""
+    editOnly: !!editOnly, expiry: "", expiryRaw: "", qty: 1, scanMsg: "", error: "",
+    plu: p ? p.plu : "", noCheck: p ? p.noCheck : false
   };
   view = { name: "register", back: view };
   rerender();
@@ -651,13 +669,16 @@ function regPhotoSrc() {
 function renderRegister() {
   var h = '<div class="bar"><button type="button" class="icon-btn" data-act="back" aria-label="戻る">' + ICON_BACK + '</button>' +
     '<h1>' + (reg.editOnly ? "商品を編集" : "商品を登録") + '</h1></div>';
-  var recent = !reg.editOnly && !reg.matched ? recentProducts(8) : [];
+  h += '<div class="foot" style="padding-top:16px"><div class="mode" id="r-mode">' +
+    '<button type="button" class="seg' + (reg.noCheck ? "" : " on") + '" data-act="reg-mode" data-v="check">期限チェックする</button>' +
+    '<button type="button" class="seg' + (reg.noCheck ? " on" : "") + '" data-act="reg-mode" data-v="plu">しない（PLU商品）</button></div></div>';
+  var recent = !reg.editOnly && !reg.matched && !reg.noCheck ? recentProducts(8) : [];
   if (recent.length) {
     h += '<div class="foot" style="padding-top:16px"><p class="label">よく登録する商品</p><div class="quick">' + recent.map(function (p) {
       return '<button type="button" data-act="reg-pick" data-id="' + esc(p.id) + '"><b>' + esc(p.name) + '</b>' + (p.location ? '<span>' + esc(p.location) + '</span>' : "") + '</button>';
     }).join("") + '</div></div>';
   }
-  if (!reg.editOnly) {
+  if (!reg.editOnly && !reg.noCheck) {
     h += '<button type="button" class="scan" data-act="scan"><span class="frame"><svg width="160" height="48" viewBox="0 0 160 48" aria-hidden="true"><g fill="#fff" opacity=".85"><rect x="0" width="4" height="48"/><rect x="8" width="2" height="48"/><rect x="14" width="6" height="48"/><rect x="24" width="2" height="48"/><rect x="30" width="4" height="48"/><rect x="38" width="2" height="48"/><rect x="44" width="6" height="48"/><rect x="54" width="4" height="48"/><rect x="62" width="2" height="48"/><rect x="68" width="6" height="48"/><rect x="78" width="2" height="48"/><rect x="84" width="4" height="48"/><rect x="92" width="2" height="48"/><rect x="98" width="6" height="48"/><rect x="108" width="2" height="48"/><rect x="114" width="4" height="48"/><rect x="122" width="6" height="48"/><rect x="132" width="2" height="48"/><rect x="138" width="4" height="48"/><rect x="146" width="2" height="48"/><rect x="152" width="6" height="48"/></g><rect y="23" width="160" height="2" fill="#FF5A3C"/></svg></span>' +
       '<span id="scan-msg">' + esc(reg.scanMsg || "タップしてバーコードを撮る") + '</span>' +
       '<span style="font-size:12px;font-weight:500;color:#A9AEB8">10〜15cm離して、バーコードを真ん中に大きく。ピントが合ってから撮ってください</span></button>';
@@ -667,11 +688,13 @@ function renderRegister() {
     var src = regPhotoSrc();
     h += '<div class="found"><div class="thumb">' + (src ? '<img alt="" src="' + esc(src) + '">' : ICON_BAG) + '</div><div style="flex:1">' +
       '<p class="ok">✓ 前回の登録から入力しました</p><p style="margin:2px 0 0;font-size:18px;font-weight:700">' + esc(p ? p.name : reg.name) + '</p>' +
-      '<p class="meta">' + esc([reg.category, reg.jan].filter(Boolean).join(" ・ ")) + '</p></div>' +
+      '<p class="meta">' + esc([reg.category, reg.jan, reg.plu ? "PLU " + reg.plu : ""].filter(Boolean).join(" ・ ")) + '</p></div>' +
       '<button type="button" class="link-btn" data-act="reg-unmatch">別の商品</button></div>';
   }
   h += '<div class="foot" style="gap:20px">';
   if (!reg.matched) {
+    h += '<div class="field"><label class="label" for="r-plu">PLUコード' + (reg.noCheck ? "" : "（任意）") + '</label>' +
+      '<input id="r-plu" class="input" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="例：1001" value="' + esc(reg.plu) + '"></div>';
     h += '<div class="field"><label class="label" for="r-name">商品名</label>' +
       '<input id="r-name" class="input" autocomplete="off" placeholder="例：ポテトチップス うすしお" value="' + esc(reg.name) + '">' +
       '<div class="suggest" id="r-suggest"></div></div>';
@@ -689,7 +712,7 @@ function renderRegister() {
       '<div style="display:flex;flex-direction:column;gap:6px;flex:1"><button type="button" class="b" data-act="photo">' + (psrc ? "写真を変える" : "写真を撮る・選ぶ") + '</button>' +
       (psrc ? '<button type="button" class="b" style="color:var(--red)" data-act="photo-remove">写真を外す</button>' : "") + '</div></div></div>';
   }
-  if (!reg.editOnly) {
+  if (!reg.editOnly && !reg.noCheck) {
     h += '<div class="field"><label class="label" for="r-exp4">消費期限（月日を4桁で。例：12月14日 → 1214）</label>' +
       '<div class="datebox"><input id="r-exp4" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="1214" value="' + esc(reg.expiryRaw) + '">' +
       '<span id="r-wd">' + esc(expiryLabel(reg.expiry)) + '</span></div>' +
@@ -703,13 +726,14 @@ function renderRegister() {
     return '<button type="button" class="pill' + (reg.location === l ? " on" : "") + '" data-v="' + esc(l) + '">' + esc(l) + '</button>';
   }).join("") + '<button type="button" class="pill add" data-act="loc-add">＋ 追加</button></div>' +
     '<input id="r-loc-new" class="input hidden" placeholder="新しい置き場所（例：レジ横）" aria-label="新しい置き場所"></div>';
-  h += '<div class="field"><p class="label">チェック開始</p><div class="grid4" id="r-days">' + [0, 3, 7, 14].map(function (n) {
+  if (!reg.noCheck) h += '<div class="field"><p class="label">チェック開始</p><div class="grid4" id="r-days">' + [0, 3, 7, 14].map(function (n) {
     return '<button type="button" class="seg' + (reg.daysBefore === n ? " on" : "") + '" data-v="' + n + '">' + (n ? n + "日前" : "当日") + '</button>';
   }).join("") + '</div><div style="display:flex;align-items:center;gap:8px;font-size:15px">期限の<input id="r-days-n" class="input" style="width:84px;text-align:center" inputmode="numeric" aria-label="何日前から" value="' + reg.daysBefore + '">日前から</div>' +
     '<p class="note" id="r-days-note"></p></div>';
   h += '</div><div class="foot" style="padding-bottom:28px">' + (reg.error ? '<p class="err" id="r-err">' + esc(reg.error) + '</p>' : '<p class="err hidden" id="r-err"></p>') +
     '<button type="button" class="big" id="r-save" data-act="reg-save">' + (reg.editOnly ? "変更を保存する" : "登録する") + '</button>' +
-    (reg.editOnly ? "" : '<button type="button" class="b" style="min-height:52px" data-act="reg-save" data-v="again">登録して、同じ商品の別の期限を続けて入れる</button>') + '</div>';
+    (reg.editOnly ? "" : '<button type="button" class="b" style="min-height:52px" data-act="reg-save" data-v="again">' +
+      (reg.noCheck ? "登録して、続けてPLU商品を入れる" : "登録して、同じ商品の別の期限を続けて入れる") + '</button>') + '</div>';
   $("view").innerHTML = h;
   bindRegister();
 }
@@ -717,7 +741,7 @@ function recentProducts(n) {
   // most recently registered first, then the rest
   var last = {};
   data.lots.forEach(function (l) { if (!last[l.productId] || l.createdAt > last[l.productId]) last[l.productId] = l.createdAt; });
-  return data.products.slice().sort(function (a, b) {
+  return data.products.filter(function (p) { return !p.noCheck; }).sort(function (a, b) {
     var x = last[a.id] || a.createdAt || "", y = last[b.id] || b.createdAt || "";
     return x < y ? 1 : x > y ? -1 : 0;
   }).slice(0, n);
@@ -748,6 +772,8 @@ function bindRegister() {
     name.addEventListener("input", function () { reg.name = name.value; paintSuggest(); });
     paintSuggest();
   }
+  var plu = $("r-plu");
+  if (plu) plu.addEventListener("change", function () { reg.plu = plu.value.replace(/[^0-9]/g, ""); plu.value = reg.plu; if (!reg.editOnly) matchPlu(reg.plu); });
   var jan = $("r-jan");
   if (jan) jan.addEventListener("change", function () { reg.jan = jan.value.replace(/[^0-9]/g, ""); if (!reg.editOnly) matchJan(reg.jan, false); });
   var cat = $("r-cat");
@@ -775,6 +801,7 @@ function bindRegister() {
   var locNew = $("r-loc-new");
   locNew.addEventListener("change", function () { var v = locNew.value.trim(); if (v) { reg.location = v; renderRegister(); } });
   var days = $("r-days"), daysN = $("r-days-n");
+  if (!days) return;
   days.addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (!b) return; reg.daysBefore = +b.getAttribute("data-v"); daysN.value = reg.daysBefore; markOn(days, b); paintDaysNote(); });
   daysN.addEventListener("input", function () {
     reg.daysBefore = Math.min(365, Math.max(0, parseInt(daysN.value, 10) || 0));
@@ -808,7 +835,7 @@ function matchJan(code, fromScan) {
   data.products.forEach(function (x) { if (code && x.jan === code) p = x; });
   if (p) {
     reg.productId = p.id; reg.jan = p.jan; reg.name = p.name; reg.category = p.category; reg.location = p.location;
-    reg.daysBefore = p.daysBefore; reg.photo = undefined; reg.matched = true; reg.scanMsg = "読み取りました：" + code;
+    reg.daysBefore = p.daysBefore; reg.plu = p.plu; reg.noCheck = p.noCheck; reg.photo = undefined; reg.matched = true; reg.scanMsg = "読み取りました：" + code;
   } else {
     reg.jan = code;
     if (!fromScan) return; // typed by hand with no match: keep the screen as it is
@@ -818,19 +845,30 @@ function matchJan(code, fromScan) {
   if (!p && $("r-name")) $("r-name").focus();
   else if (p) focusDate();
 }
+function matchPlu(code) {
+  var p = null;
+  data.products.forEach(function (x) { if (code && x.plu === code) p = x; });
+  if (!p) return; // new PLU: keep typing
+  reg.productId = p.id; reg.jan = p.jan; reg.plu = p.plu; reg.name = p.name; reg.category = p.category; reg.location = p.location;
+  reg.daysBefore = p.daysBefore; reg.noCheck = p.noCheck; reg.photo = undefined; reg.matched = true; reg.scanMsg = "";
+  renderRegister();
+  if (!reg.noCheck) focusDate();
+}
 function focusDate() { var e = $("r-exp4"); if (e) { e.focus(); try { e.scrollIntoView({ block: "center" }); } catch (er) {} } }
 function saveRegister(again) {
   var errEl = $("r-err");
   var showErr = function (m) { reg.error = m; errEl.textContent = m; errEl.classList.remove("hidden"); };
   if (needStaff()) return;
   if (!reg.matched && !String(reg.name).trim()) { showErr("商品名を入れてください"); return; }
-  if (!reg.editOnly && !/^\d{4}-\d{2}-\d{2}$/.test(reg.expiry)) { showErr("消費期限を入れてください"); return; }
+  if (reg.noCheck && !reg.matched && !reg.editOnly && !reg.plu) { showErr("PLUコードを入れてください"); return; }
+  if (!reg.editOnly && !reg.noCheck && !/^\d{4}-\d{2}-\d{2}$/.test(reg.expiry)) { showErr("消費期限を入れてください"); return; }
   var p = {
     id: reg.productId || "", jan: reg.jan, name: reg.matched ? (productById(reg.productId) || {}).name || reg.name : reg.name.trim(),
-    category: reg.category, location: reg.location, daysBefore: reg.daysBefore
+    category: reg.category, location: reg.location, daysBefore: reg.daysBefore,
+    plu: reg.plu, noCheck: reg.noCheck
   };
   if (reg.photo !== undefined) p.photo = reg.photo;
-  var lot = reg.editOnly ? null : { expiryDate: reg.expiry, qty: reg.qty };
+  var lot = reg.editOnly || reg.noCheck ? null : { expiryDate: reg.expiry, qty: reg.qty };
   var btns = document.querySelectorAll('[data-act="reg-save"]');
   Array.prototype.forEach.call(btns, function (b) { b.disabled = true; });
   $("r-save").textContent = "保存中…";
@@ -839,7 +877,11 @@ function saveRegister(again) {
     return refresh().then(function () { return pid; });
   }).then(function (pid) {
     toast(reg.editOnly ? "保存しました" : "登録しました");
-    if (again) {
+    if (again && reg.noCheck) {
+      reg.productId = ""; reg.matched = false; reg.plu = ""; reg.jan = ""; reg.name = ""; reg.photo = undefined; reg.error = "";
+      renderRegister();
+      var pf = $("r-plu"); if (pf) pf.focus();
+    } else if (again) {
       var keep = productById(pid);
       reg.productId = pid; reg.matched = true; reg.expiry = ""; reg.expiryRaw = ""; reg.qty = 1; reg.photo = undefined; reg.error = "";
       reg.scanMsg = keep ? "続けて「" + keep.name + "」の別の期限を入れてください" : "";
@@ -1094,6 +1136,53 @@ function openLotEdit(lotId) {
     '<button type="button" class="b" style="color:var(--red)" data-act="lot-delete" data-id="' + esc(l.id) + '">この期限の分を削除</button>' +
     '<button type="button" class="b" data-act="close">やめる</button>');
 }
+// "1001,からあげ棒,その他" per line; tabs from a pasted spreadsheet also work
+function parsePluLines(text) {
+  var rows = [], bad = 0, seen = {};
+  String(text || "").split(/\r?\n/).forEach(function (line) {
+    if (!line.trim()) return;
+    var f = line.split(/\t|,|，/).map(function (x) { return x.trim(); });
+    var plu = (f[0] || "").replace(/[^0-9]/g, ""), name = f[1] || "";
+    if (!plu || plu.length > 13 || !name) { bad++; return; }
+    var cat = data.categories.indexOf(f[2]) >= 0 ? f[2] : "";
+    if (seen[plu] !== undefined) rows[seen[plu]] = { plu: plu, name: name, category: cat, location: f[3] || "" };
+    else { seen[plu] = rows.length; rows.push({ plu: plu, name: name, category: cat, location: f[3] || "" }); }
+  });
+  return { rows: rows, bad: bad };
+}
+function openPluImport() {
+  if (needStaff()) return;
+  $("overlay").dataset.lock = "";
+  openSheet('<h2>PLU商品をまとめて登録</h2>' +
+    '<p class="note" style="font-size:15px">1行に1商品ずつ「PLUコード,商品名」と入れてください。カテゴリや置き場所も付けられます（PLUコード,商品名,カテゴリ,置き場所）。スプレッドシートの表をそのまま貼り付けてもOKです。同じPLUコードの商品があれば、名前などを上書きします。期限チェックはしない商品として登録されます。</p>' +
+    '<textarea id="plu-text" class="ta" placeholder="1001,からあげ棒\n1002,アメリカンドッグ,その他,レジ横\n1003,おにぎり 鮭"></textarea>' +
+    '<p class="note" id="plu-preview">貼り付けると件数が出ます</p>' +
+    '<button type="button" class="big" data-act="plu-import-ok" disabled id="plu-ok">登録する</button>' +
+    '<button type="button" class="b" data-act="close">やめる</button>');
+  var ta = $("plu-text");
+  ta.addEventListener("input", function () {
+    var r = parsePluLines(ta.value);
+    var exist = r.rows.filter(function (x) { return data.products.some(function (p) { return p.plu === x.plu; }); }).length;
+    $("plu-preview").textContent = r.rows.length ? (r.rows.length + "件（新規 " + (r.rows.length - exist) + "件・上書き " + exist + "件）" + (r.bad ? "／読めない行 " + r.bad + "行" : "")) : (r.bad ? "読めない行が " + r.bad + "行あります。「PLUコード,商品名」の形にしてください" : "貼り付けると件数が出ます");
+    $("plu-ok").disabled = !r.rows.length;
+  });
+  setTimeout(function () { ta.focus(); }, 50);
+}
+function runPluImport(btn) {
+  var r = parsePluLines($("plu-text").value);
+  if (!r.rows.length) return;
+  btn.disabled = true; btn.textContent = "登録中…";
+  server("importPlu", passcode, me, r.rows.slice(0, 2000)).then(function (res) {
+    closeSheet();
+    toast("登録しました（新規 " + res.added + "件・上書き " + res.updated + "件）");
+    view = { name: "list", cat: "PLU商品" };
+    return refresh();
+  }, function (e) {
+    btn.disabled = false; btn.textContent = "登録する";
+    if (e && e.code === "passcode") { closeSheet(); openPasscode(true); return; }
+    $("plu-preview").textContent = "登録できませんでした。通信状態を確認して、もう一度お試しください。";
+  });
+}
 function confirmSheet(text, okLabel, act, id) {
   $("overlay").dataset.lock = "";
   openSheet('<h2>' + esc(text) + '</h2><button type="button" class="big" style="background:var(--red)" data-act="' + act + '" data-id="' + esc(id) + '">' + esc(okLabel) + '</button><button type="button" class="b" data-act="close">やめる</button>');
@@ -1149,9 +1238,16 @@ document.addEventListener("click", function (e) {
     case "photo": $("file-photo").click(); break;
     case "photo-remove": reg.photo = ""; renderRegister(); break;
     case "reg-unmatch": reg.matched = false; reg.productId = ""; reg.name = ""; reg.jan = ""; reg.scanMsg = ""; renderRegister(); break;
+    case "reg-mode":
+      if (reg.noCheck && v === "check" && !reg.daysBefore) reg.daysBefore = 7;
+      reg.noCheck = v === "plu";
+      if (reg.noCheck && !reg.editOnly) { reg.matched = false; reg.productId = ""; }
+      reg.error = ""; renderRegister(); break;
+    case "plu-import": openPluImport(); break;
+    case "plu-import-ok": runPluImport(b); break;
     case "reg-pick":
       var pp = productById(id); if (!pp) return;
-      reg.productId = pp.id; reg.jan = pp.jan; reg.name = pp.name; reg.category = pp.category; reg.location = pp.location; reg.daysBefore = pp.daysBefore; reg.matched = true; reg.photo = undefined;
+      reg.productId = pp.id; reg.jan = pp.jan; reg.name = pp.name; reg.category = pp.category; reg.location = pp.location; reg.daysBefore = pp.daysBefore; reg.plu = pp.plu; reg.noCheck = pp.noCheck; reg.matched = true; reg.photo = undefined;
       renderRegister(); focusDate(); break;
     case "cal":
       var ce = $("r-exp"); ce.classList.remove("hidden");
