@@ -678,7 +678,7 @@ function renderRegister() {
       return '<button type="button" data-act="reg-pick" data-id="' + esc(p.id) + '"><b>' + esc(p.name) + '</b>' + (p.location ? '<span>' + esc(p.location) + '</span>' : "") + '</button>';
     }).join("") + '</div></div>';
   }
-  if (!reg.editOnly && !reg.noCheck) {
+  if (!reg.editOnly) {
     h += '<button type="button" class="scan" data-act="scan"><span class="frame"><svg width="160" height="48" viewBox="0 0 160 48" aria-hidden="true"><g fill="#fff" opacity=".85"><rect x="0" width="4" height="48"/><rect x="8" width="2" height="48"/><rect x="14" width="6" height="48"/><rect x="24" width="2" height="48"/><rect x="30" width="4" height="48"/><rect x="38" width="2" height="48"/><rect x="44" width="6" height="48"/><rect x="54" width="4" height="48"/><rect x="62" width="2" height="48"/><rect x="68" width="6" height="48"/><rect x="78" width="2" height="48"/><rect x="84" width="4" height="48"/><rect x="92" width="2" height="48"/><rect x="98" width="6" height="48"/><rect x="108" width="2" height="48"/><rect x="114" width="4" height="48"/><rect x="122" width="6" height="48"/><rect x="132" width="2" height="48"/><rect x="138" width="4" height="48"/><rect x="146" width="2" height="48"/><rect x="152" width="6" height="48"/></g><rect y="23" width="160" height="2" fill="#FF5A3C"/></svg></span>' +
       '<span id="scan-msg">' + esc(reg.scanMsg || "タップしてバーコードを撮る") + '</span>' +
       '<span style="font-size:12px;font-weight:500;color:#A9AEB8">10〜15cm離して、バーコードを真ん中に大きく。ピントが合ってから撮ってください</span></button>';
@@ -693,7 +693,7 @@ function renderRegister() {
   }
   h += '<div class="foot" style="gap:20px">';
   if (!reg.matched) {
-    h += '<div class="field"><label class="label" for="r-plu">PLUコード' + (reg.noCheck ? "" : "（任意）") + '</label>' +
+    h += '<div class="field"><label class="label" for="r-plu">PLUコード' + (reg.noCheck && !reg.jan ? "（バーコードを読まない時は必須）" : "（任意）") + '</label>' +
       '<input id="r-plu" class="input" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="例：1001" value="' + esc(reg.plu) + '"></div>';
     h += '<div class="field"><label class="label" for="r-name">商品名</label>' +
       '<input id="r-name" class="input" autocomplete="off" placeholder="例：ポテトチップス うすしお" value="' + esc(reg.name) + '">' +
@@ -733,7 +733,7 @@ function renderRegister() {
   h += '</div><div class="foot" style="padding-bottom:28px">' + (reg.error ? '<p class="err" id="r-err">' + esc(reg.error) + '</p>' : '<p class="err hidden" id="r-err"></p>') +
     '<button type="button" class="big" id="r-save" data-act="reg-save">' + (reg.editOnly ? "変更を保存する" : "登録する") + '</button>' +
     (reg.editOnly ? "" : '<button type="button" class="b" style="min-height:52px" data-act="reg-save" data-v="again">' +
-      (reg.noCheck ? "登録して、続けてPLU商品を入れる" : "登録して、同じ商品の別の期限を続けて入れる") + '</button>') + '</div>';
+      (reg.noCheck ? "登録して、続けて次の商品を入れる" : "登録して、同じ商品の別の期限を続けて入れる") + '</button>') + '</div>';
   $("view").innerHTML = h;
   bindRegister();
 }
@@ -833,9 +833,10 @@ function paintSuggest() {
 function matchJan(code, fromScan) {
   var p = null;
   data.products.forEach(function (x) { if (code && x.jan === code) p = x; });
+  if (!p) data.products.forEach(function (x) { if (code && x.plu === code) p = x; });
   if (p) {
     reg.productId = p.id; reg.jan = p.jan; reg.name = p.name; reg.category = p.category; reg.location = p.location;
-    reg.daysBefore = p.daysBefore; reg.plu = p.plu; reg.noCheck = p.noCheck; reg.photo = undefined; reg.matched = true; reg.scanMsg = "読み取りました：" + code;
+    reg.daysBefore = p.daysBefore; reg.plu = p.plu; reg.noCheck = p.noCheck; reg.photo = undefined; reg.matched = true; reg.scanMsg = (p.noCheck ? "登録済みの商品です：" : "読み取りました：") + code;
     renderRegister();
     focusDate();
     return;
@@ -878,7 +879,7 @@ function saveRegister(again) {
   var showErr = function (m) { reg.error = m; errEl.textContent = m; errEl.classList.remove("hidden"); };
   if (needStaff()) return;
   if (!reg.matched && !String(reg.name).trim()) { showErr("商品名を入れてください"); return; }
-  if (reg.noCheck && !reg.matched && !reg.editOnly && !reg.plu) { showErr("PLUコードを入れてください"); return; }
+  if (reg.noCheck && !reg.matched && !reg.editOnly && !reg.plu && !reg.jan) { showErr("バーコードを読むか、PLUコードを入れてください"); return; }
   if (!reg.editOnly && !reg.noCheck && !/^\d{4}-\d{2}-\d{2}$/.test(reg.expiry)) { showErr("消費期限を入れてください"); return; }
   var p = {
     id: reg.productId || "", jan: reg.jan, name: reg.matched ? (productById(reg.productId) || {}).name || reg.name : reg.name.trim(),
@@ -896,7 +897,7 @@ function saveRegister(again) {
   }).then(function (pid) {
     toast(reg.editOnly ? "保存しました" : "登録しました");
     if (again && reg.noCheck) {
-      reg.productId = ""; reg.matched = false; reg.plu = ""; reg.jan = ""; reg.name = ""; reg.photo = undefined; reg.error = "";
+      reg.productId = ""; reg.matched = false; reg.plu = ""; reg.jan = ""; reg.name = ""; reg.photo = undefined; reg.error = ""; reg.scanMsg = "続けて次の商品のバーコードを読むか、PLUコードを入れてください";
       renderRegister();
       var pf = $("r-plu"); if (pf) pf.focus();
     } else if (again) {
